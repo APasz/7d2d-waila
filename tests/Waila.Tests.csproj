@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="../src/*.cs" Exclude="../src/ModApi.cs" Link="%(Filename)%(Extension)" />
+        <EmbeddedResource Include="../mod/Config/Localization.csv" LogicalName="Waila.Localization.csv" />
+        <Reference Include="0Harmony" HintPath="$(HarmonyDir)/0Harmony.dll" />
+        <Reference Include="Mono.Cecil" HintPath="$(CecilPath)" />
+    </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+# Localisation
+
+[Back to the README](../README.md)
+
+Waila follows the game's selected language. Block and entity names continue using the game or installed naming mod. Waila's settings labels, buttons, tooltips, option values, position names, preview name and status/error messages use native localisation keys. This release includes complete English, German (`german`), Spanish (`spanish`), French (`french`), Japanese (`japanese`) and Simplified Chinese (`schinese`) catalogues, covering all 156 entries. Other supported game languages use English until translations are added. These first translations still need native-speaker and in-game visual review. Missing or blank entries fall back to English embedded in the DLL, including when a server's localisation data omits Waila. Invalid formatting placeholders are logged once per key and use the English format instead of disabling the HUD. Repeated refreshes bypass rejected text without further exceptions; corrected translations take effect immediately.
+
+## Contributing translations
+
+The source catalogue is `mod/Config/Localization.csv`. Add language columns using the game's identifiers: `german`, `spanish`, `french`, `italian`, `japanese`, `koreana`, `polish`, `brazilian`, `russian`, `turkish`, `schinese` or `tchinese`. Keep `Key`, the metadata columns and `english` intact. Use UTF-8 CSV and quote cells containing commas or double quotes; a CSV editor handles this automatically. Preserve placeholders such as `{0}`, `{1}` and `{2}`, while rearranging them where grammar requires it. Whole position names have separate entries so translations need not follow English word order. Keep literal setting identifiers, colour hex values and file extensions unchanged.
+
+Rebuild with `PackageModlet` after editing the source catalogue. The package emits identical `Config/Localization.txt` for 1.4/2.6/UL and `Config/Localization.csv` for 3.5 from that one source, and embeds its English column in the assembly. When editing an installed package directly, use the filename required by that game version. A separate translation mod can supply the same keys through the game's normal localisation loader.
+
+## Runtime behaviour and validation
+
+Language changes refresh existing Waila controls, including an open settings page and its hover hint, without changing preferences, preview ownership or native input/bindings. Closed controls refresh too. Generated labels use the native fonts and shrink to fit their bounds. There is no per-frame translation pass or file polling. Saved enum names, the `Global` range sentinel and XML decimal formatting stay stable across languages. Headless tests validate every shipped translation for complete rows and preserved formatting placeholders, and exercise every translated locale across all three UI themes. They also cover fallback, language changes, error messages, UI replacement and unchanged-frame allocations. API checks reject stale DLL catalogues, verify every cell with each installation’s actual CSV reader, and compare shipped locale identifiers with the game’s catalogue. Actual font rendering and long translations still need in-game visual checks.

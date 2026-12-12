@@ -1,0 +1,45 @@
+# Waila for 7 Days to Die
+
+Shows the name and current / maximum health or durability of the target under your crosshair, including undamaged targets. Supports blocks, terrain, containers, doors, creatures, NPCs, players, vehicles, drones and deployed robotic turrets/sledges.
+
+## Install and update
+
+The same archive targets **vanilla 1.4, 2.6 and 3.5 stable**, and **Undead Legacy 2.7.40 on game 2.6**.
+
+1. Exit the game.
+2. Extract `Waila-<version>.zip` into the game's `Mods` directory. The result must contain `Mods/Waila/ModInfo.xml`, `Waila.dll` and `Config/`.
+3. Keep the game's existing Harmony installation (`0_TFP_Harmony`, or UL's bundled Harmony).
+4. Start with **Easy Anti-Cheat disabled**.
+
+Install on each client that wants the HUD. A dedicated-server installation has no effect. Waila reads loaded blocks and replicated entity data and sends no network messages.
+
+To update, replace the old `Mods/Waila` folder. Preferences survive outside it. Older builds' `Hud.xml` is no longer used.
+
+To uninstall, exit the game and remove `Mods/Waila/`.
+
+## Settings
+
+Open the pause menu → **Waila settings**. Arrows change options and update the preview. **Done** or Escape saves; **Reset Page** resets only the current page.
+
+| Page | Controls |
+| --- | --- |
+| General | HUD visibility, name/HP/bar, element order, global range and refresh interval. |
+| Targets | Category switches and independent entity ranges. `Global` follows General's range. |
+| Layout | 5×5 position picker, offsets and 50–200% scale. Picking a position resets its offsets. |
+| Effects | UL effect visibility, placement, direction and spacing. Keep UL's **Target HP** option enabled. |
+| Colours | Health bands, palette and colouring for individual elements. |
+
+Range arrows adjust by 1 m; Ctrl uses 0.5 m and Shift uses 3 m. Disabled groups retain their choices. Hidden HUD elements leave no empty rows.
+
+Preferences live in `Waila/Settings.xml` under the game's user-data directory. Installations sharing that directory share preferences. Invalid files are preserved and reported in settings and the `[Waila]` log; failed saves can be retried with **Done**.
+
+## Notes
+
+- Entity readings follow the game's synchronization delay. An entity's panel lingers briefly after losing aim; blocks clear immediately.
+- UL's native target name/health visuals are replaced while Waila handles that target mode. UL continues supplying effects. Disabling Waila restores its native display.
+- Corpses, dropped items, loot bags and backpacks are deferred. Game 4.0 requires validation after release.
+- Automated checks cover all target installations; in-game testing remains incomplete, including multiplayer and remote turret condition. Translations need native-speaker and visual review.
+
+See [configuration](docs/configuration.md) for every option and XML attribute, [compatibility](docs/compatibility.md) for naming mods and native-display differences, and [localisation](docs/localisation.md) for supported languages and translations.
+
+Licensed under [GNU GPL v3.0 only](LICENSE) (`GPL-3.0-only`). Game and third-party assemblies/assets are not bundled.

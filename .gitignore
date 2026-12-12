@@ -1,0 +1,32 @@
+# Build and release outputs (including nested test projects).
+bin/
+obj/
+/artifacts/
+/dist/
+/scripts/release.json
+*.dll
+*.exe
+*.pdb
+*.zip
+
+# Python caches.
+__pycache__/
+*.py[cod]
+
+# Local editor and agent state.
+.vs/
+.vscode/
+.idea/
+.agents/
+.codex/
+.aws/
+*.user
+*.suo
+*.lscache
+
+# Local environment and operating-system files.
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

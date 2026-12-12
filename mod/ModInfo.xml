@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xml>
+    <Name value="Waila" />
+    <DisplayName value="Waila" />
+    <Description value="Displays names, health and durability for blocks and entities under the crosshair." />
+    <Author value="apasz" />
+    <Version value="@VERSION@" />
+    <SkipWithAntiCheat value="true" />
+</xml>

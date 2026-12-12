@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net48</TargetFramework>
+        <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+        <FrameworkPathOverride>$(GameManagedDir)</FrameworkPathOverride>
+        <EnableFrameworkPathOverride>true</EnableFrameworkPathOverride>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+        <AssemblyName>Waila</AssemblyName>
+        <RootNamespace>Waila</RootNamespace>
+        <Version>1.0.0</Version>
+        <PackageRoot>$(MSBuildProjectDirectory)/artifacts/package</PackageRoot>
+        <ModletDir>$(PackageRoot)/$(AssemblyName)</ModletDir>
+        <PackagePath>$(MSBuildProjectDirectory)/dist/$(AssemblyName)-$(Version).zip</PackagePath>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="src/**/*.cs" />
+        <EmbeddedResource Include="mod/Config/Localization.csv" LogicalName="Waila.Localization.csv" />
+        <PackageContent Include="mod/ModInfo.xml" Destination="ModInfo.xml" />
+        <PackageContent Include="README_PLAYER.md" Destination="README.md" />
+        <PackageContent Include="LICENSE" Destination="LICENSE" />
+        <PackageContent Include="mod/Config/Localization.csv" Destination="Config/Localization.csv" />
+        <PackageContent Include="mod/Config/Localization.csv" Destination="Config/Localization.txt" />
+        <PackageContent Include="docs/configuration.md;docs/compatibility.md;docs/localisation.md" Destination="docs/%(Filename)%(Extension)" />
+        <Reference Include="Assembly-CSharp" HintPath="$(GameManagedDir)/Assembly-CSharp.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="netstandard" HintPath="$(GameManagedDir)/netstandard.dll" Private="false" />
+        <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="UnityEngine.PhysicsModule" HintPath="$(GameManagedDir)/UnityEngine.PhysicsModule.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(GameManagedDir)/UnityEngine.InputLegacyModule.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="NGUI" HintPath="$(GameManagedDir)/NGUI.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="LogLibrary" HintPath="$(GameManagedDir)/LogLibrary.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="0Harmony" HintPath="$(HarmonyDir)/0Harmony.dll" Private="false" ExternallyResolved="true" />
+    </ItemGroup>
+    <Target Name="ValidateGameReferences" BeforeTargets="ResolveAssemblyReferences">
+        <Error Condition="!Exists('$(GameManagedDir)/Assembly-CSharp.dll')" Text="Set GameDir (or SEVEN_DAYS_TO_DIE_DIR) to a game installation." />
+        <Error Condition="!Exists('$(HarmonyDir)/0Harmony.dll')" Text="Harmony not found. Set HarmonyDir to the folder containing 0Harmony.dll." />
+    </Target>
+    <Target Name="PackageModlet" DependsOnTargets="Build">
+        <RemoveDir Directories="$(PackageRoot)" />
+        <MakeDir Directories="$(ModletDir);$(MSBuildProjectDirectory)/dist" />
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModletDir)" />
+        <Copy SourceFiles="@(PackageContent)" DestinationFiles="@(PackageContent->'$(ModletDir)/%(Destination)')" />
+        <XmlPoke XmlInputPath="$(ModletDir)/ModInfo.xml" Query="/xml/Version/@value" Value="$(Version)" />
+        <ZipDirectory SourceDirectory="$(PackageRoot)" DestinationFile="$(PackagePath)" Overwrite="true" />
+        <Message Importance="high" Text="Modlet packaged at $(PackagePath). Nothing was installed." />
+    </Target>
+</Project>
