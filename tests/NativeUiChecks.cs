@@ -36,7 +36,8 @@ internal static class NativeUiChecks
         HashSet<(string Name, string Type)> styles = new HashSet<(string, string)>();
         foreach (XElement element in windows.Descendants().Where(element =>
             HudDefinition.HasName(element, definition.WindowName) || HudDefinition.HasName(element, SettingsUi.PanelWindowId) ||
-            HudDefinition.HasName(element, SettingsUi.PreviewWindowId) || HudDefinition.HasName(element, SettingsUi.MenuButtonId)))
+            HudDefinition.HasName(element, SettingsUi.PreviewWindowId) || HudDefinition.HasName(element, SettingsUi.MenuButtonId) ||
+            SettingsHudPreview.WindowIds.Any(id => HudDefinition.HasName(element, id))))
             Visit(element);
 
         foreach (string name in new[] { "simplebutton" }.Concat(ul ? new[] { "ulmMenuButton" } : Array.Empty<string>()))

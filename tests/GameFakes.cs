@@ -94,12 +94,16 @@ public class XUiController
     }
 }
 
+public sealed class XUiC_InGameMenuWindow : XUiController { }
+
 public class XUiView
 {
     public bool Enabled { get; set; } = true;
     public string ToolTip { get; set; } = string.Empty;
     public string ID { get; set; } = string.Empty;
-    public bool IsVisible { get; set; } = true;
+    private bool visible = true;
+    public int VisibilityWrites { get; private set; }
+    public bool IsVisible { get => visible; set { visible = value; VisibilityWrites++; UiTransform.gameObject.SetActive(value); } }
     public UnityEngine.Transform UiTransform { get; } = new UnityEngine.Transform();
     public UnityEngine.Transform? rootNode;
     public bool isDirty;
@@ -168,9 +172,8 @@ public sealed class XUiV_Grid : XUiView
     public UIGrid Grid { get; } = new UIGrid();
 }
 
-public sealed class UIGrid : UnityEngine.Object
+public sealed class UIGrid : UnityEngine.MonoBehaviour
 {
-    public bool enabled = true;
     public int Repositions { get; private set; }
     public Exception? RepositionFailure { get; set; }
     public void Reposition()
@@ -181,6 +184,16 @@ public sealed class UIGrid : UnityEngine.Object
     }
 }
 
+public class UIWidget : UnityEngine.MonoBehaviour
+{
+    public string Artwork = string.Empty;
+    public UnityEngine.Color Colour;
+    public float Fill;
+}
+
+public sealed class UIPanel : UnityEngine.MonoBehaviour { }
+public sealed class UIEventListener : UnityEngine.MonoBehaviour { }
+
 public sealed class UIAnchor : UnityEngine.Object
 {
     public enum Side { BottomLeft, Left, TopLeft, Top, TopRight, Right, BottomRight, Bottom, Center }
@@ -189,6 +202,8 @@ public sealed class UIAnchor : UnityEngine.Object
 
 public sealed class XUi : UnityEngine.Object
 {
+    public readonly List<XUiWindowGroup> WindowGroups = new List<XUiWindowGroup>();
+    public XUiWindowGroup? GetWindowGroupById(string name) => WindowGroups.Find(group => group.ID == name);
     internal static XUi Shared { get; } = new XUi();
     private readonly UIAnchor?[] anchors = new UIAnchor?[Enum.GetValues(typeof(UIAnchor.Side)).Length];
     private readonly UnityEngine.Transform anchorRoot;
@@ -228,6 +243,7 @@ public sealed class XUi : UnityEngine.Object
 
 public sealed class XUiWindowGroup
 {
+    public string ID = string.Empty;
     public LocalPlayerUI? playerUI;
     public XUiController Controller = new XUiController();
 }
@@ -588,6 +604,20 @@ namespace UnityEngine
         public int GetInstanceID() => instanceId;
         public string name { get; set; } = string.Empty;
         public bool Destroyed { get; set; }
+        public static GameObject Instantiate(GameObject original, Transform parent, bool worldPositionStays) => original.Clone(parent);
+        public static void Destroy(Object value)
+        {
+            value.Destroyed = true;
+            if (value is GameObject gameObject)
+            {
+                foreach (Component component in gameObject.GetComponentsInChildren<Component>(true))
+                {
+                    component.Destroyed = true;
+                    component.gameObject.Destroyed = true;
+                }
+                gameObject.transform.Parent = null;
+            }
+        }
         public static implicit operator bool([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] Object? value) => value != null && !value.Destroyed;
         public static bool operator ==(Object? left, Object? right)
         {
@@ -600,6 +630,79 @@ namespace UnityEngine
         public static bool operator !=(Object? left, Object? right) => !(left == right);
         public override bool Equals(object? other) => other is Object value ? this == value : other is null && Destroyed;
         public override int GetHashCode() => instanceId;
+    }
+
+    public class Component : Object
+    {
+        public GameObject gameObject { get; internal set; } = null!;
+        public Transform transform => this as Transform ?? gameObject.transform;
+    }
+
+    public class Behaviour : Component
+    {
+        public bool enabled { get; set; } = true;
+    }
+
+    public class MonoBehaviour : Behaviour { }
+    public sealed class Collider : Component { public bool enabled { get; set; } = true; }
+
+    public sealed class GameObject : Object
+    {
+        public Transform transform { get; }
+        public bool activeSelf { get; private set; } = true;
+        public bool activeInHierarchy => !Destroyed && activeSelf && (transform.Parent?.gameObject.activeInHierarchy ?? true);
+        public int ActivationWrites { get; private set; }
+        public Exception? CloneFailure { get; set; }
+        public GameObject(string name)
+        {
+            this.name = name;
+            transform = new Transform(this);
+        }
+        internal GameObject(Transform transform) => this.transform = transform;
+        public void SetActive(bool value) { activeSelf = value; ActivationWrites++; }
+        public T[] GetComponentsInChildren<T>(bool includeInactive) where T : Component
+        {
+            List<T> found = new List<T>();
+            Visit(transform);
+            return found.ToArray();
+            void Visit(Transform node)
+            {
+                if (!includeInactive && !node.gameObject.activeInHierarchy)
+                    return;
+                if (node is T match && !match.Destroyed)
+                    found.Add(match);
+                foreach (Object component in node.Components)
+                    if (component is T result && !result.Destroyed)
+                        found.Add(result);
+                for (int index = 0; index < node.childCount; index++)
+                    Visit(node.GetChild(index));
+            }
+        }
+        internal GameObject Clone(Transform parent)
+        {
+            if (CloneFailure != null)
+                throw CloneFailure;
+            GameObject clone = new GameObject(name);
+            clone.activeSelf = activeSelf;
+            clone.transform.Parent = parent;
+            clone.transform.localPosition = transform.localPosition;
+            clone.transform.localRotation = transform.localRotation;
+            clone.transform.localScale = transform.localScale;
+            foreach (Object source in transform.Components)
+                if (source is Component component)
+                {
+                    Component copy = (Component)Activator.CreateInstance(component.GetType())!;
+                    foreach (System.Reflection.FieldInfo field in component.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public))
+                        if (!field.IsInitOnly)
+                            field.SetValue(copy, field.GetValue(component));
+                    if (component is Behaviour behaviour && copy is Behaviour copiedBehaviour)
+                        copiedBehaviour.enabled = behaviour.enabled;
+                    clone.transform.AddComponent(copy);
+                }
+            for (int index = 0; index < transform.childCount; index++)
+                transform.GetChild(index).gameObject.Clone(clone.transform);
+            return clone;
+        }
     }
     public struct Vector3
     {
@@ -635,12 +738,18 @@ namespace UnityEngine
         public static Vector3 operator *(Quaternion rotation, Vector3 point) => Vector3.From(System.Numerics.Vector3.Transform(point.Numerics, rotation.value));
     }
 
-    public sealed class Transform : Object
+    public sealed class Transform : Component
     {
+        public Transform() => gameObject = new GameObject(this);
+        internal Transform(GameObject owner) => gameObject = owner;
         public string tag { get; set; } = string.Empty;
         public bool CompareTag(string value) => tag == value;
         private readonly List<Object> components = new List<Object>();
         private readonly List<Transform> children = new List<Transform>();
+        internal IReadOnlyList<Object> Components => components;
+        public int childCount => children.Count;
+        public Transform GetChild(int index) => children[index];
+        public void SetParent(Transform parent, bool worldPositionStays) => Parent = parent;
         private Transform? parentTransform;
         public Transform? Parent
         {
@@ -678,7 +787,12 @@ namespace UnityEngine
             return new Vector3(vector.x / scale.x, vector.y / scale.y, vector.z / scale.z);
         }
         private static Vector3 Multiply(Vector3 a, Vector3 b) => new Vector3(a.x * b.x, a.y * b.y, a.z * b.z);
-        public void AddComponent(Object component) => components.Add(component);
+        public void AddComponent(Object component)
+        {
+            components.Add(component);
+            if (component is Component attached)
+                attached.gameObject = gameObject;
+        }
         public int ComponentReads { get; private set; }
         public T? GetComponent<T>() where T : class
         {

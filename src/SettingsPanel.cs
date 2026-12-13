@@ -30,6 +30,9 @@ public sealed class SettingsPanel : XUiController
     private bool IsEditing => opened && ReferenceEquals(ModApi.PreviewOwner, this);
     internal SettingsPage Page { get; private set; }
 
+    internal static bool OwnsPreview(XUiWindowGroup? group) => group != null &&
+        ModApi.PreviewOwner is SettingsPanel owner && owner.IsOpen && owner.IsEditing && ReferenceEquals(owner.WindowGroup, group);
+
     public override void Init()
     {
         base.Init();

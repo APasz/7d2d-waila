@@ -25,6 +25,7 @@ internal static class TestUi
                 new XElement("label", new XAttribute("name", "btnLabel"), new XAttribute("text", (string?)element.Attribute("caption") ?? string.Empty)));
         string? controller = (string?)element.Attribute("controller");
         XUiController result = controller?.StartsWith("Waila.SettingsPanel", StringComparison.Ordinal) == true ? new SettingsPanel()
+            : controller?.StartsWith("Waila.SettingsHudPreview", StringComparison.Ordinal) == true ? new SettingsHudPreview()
             : controller?.StartsWith("Waila.BlockHud", StringComparison.Ordinal) == true ? new BlockHud()
             : controller?.StartsWith("Waila.TargetEffects", StringComparison.Ordinal) == true ? new TargetEffects() : new XUiController();
         XUiView view = element.Name.LocalName switch

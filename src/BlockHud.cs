@@ -100,7 +100,7 @@ public sealed class BlockHud : XUiController
         if (IsOpen && !preview && !failed)
             RegisterNativeBar(playerUi);
         if (!IsOpen || failed || definition == null || settings == null || playerUi == null || !ui || !settings.Enabled ||
-            (preview ? !ReferenceEquals(ModApi.PreviewOwner?.WindowGroup, WindowGroup) : player == null || !player.IsAlive() ||
+            (preview ? !SettingsPanel.OwnsPreview(WindowGroup) : player == null || !player.IsAlive() ||
                 !playerUi.windowManager.IsHUDEnabled() || playerUi.windowManager.IsModalWindowOpen()))
         {
             elapsed = float.MaxValue;

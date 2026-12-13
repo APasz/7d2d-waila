@@ -67,7 +67,7 @@ public sealed class TargetEffects : XUiController
             BlockHud? hud = preview ? previewHud : NativeTargetBar.FindHud(this);
             HudSettings? settings = ModApi.Preferences?.Current;
             HudDefinition? definition = ModApi.Definition;
-            bool active = preview ? hud?.IsOpen == true && ReferenceEquals(ModApi.PreviewOwner?.WindowGroup, WindowGroup)
+            bool active = preview ? hud?.IsOpen == true && SettingsPanel.OwnsPreview(WindowGroup)
                 : hud?.ReplacesNativeBar(false) == true;
             if (!IsOpen || !active || settings == null || definition == null || (preview && (!settings.Enabled || !settings.EntitiesEnabled)))
             {

@@ -139,6 +139,7 @@ EntityDistanceChecks.Run(definition, Check);
 EntityNameChecks.Run(definition, Check);
 HealthColourChecks.Run(definition, Check);
 SettingsBehaviorChecks.Run(definition, Check);
+SettingsHudPreviewChecks.Run(definition, Check);
 PositionChecks.Run(definition, Check);
 HudLayoutChecks.Run(definition, Check);
 NativeTargetBarChecks.Run(Check);
@@ -254,6 +255,18 @@ void VerifyApi(string modPath, string gameDirectory)
     Check(game.Types.Single(type => type.Name == "XUiFromXml").Methods.Any(method => method.Name == "Load" &&
         method.IsStatic && method.IsPublic && method.Parameters.Count == 1 && method.Parameters[0].ParameterType.FullName == "XmlFile"),
         "The Harmony UI-loading hook must exist with its expected signature.");
+    MethodDefinition pauseOpen = game.Types.Single(type => type.Name == "XUiC_InGameMenuWindow").Methods.Single(method =>
+        method.Name == "OnOpen" && !method.IsStatic && method.Parameters.Count == 0);
+    Check(pauseOpen.IsPublic && pauseOpen.IsVirtual && pauseOpen.Body.Instructions.Any(instruction =>
+        instruction.Operand is string name && name == "toolbelt") && pauseOpen.Body.Instructions.Any(instruction =>
+        instruction.Operand is MethodReference method && method.DeclaringType.Name == "GUIWindowManager" && method.Name == "Close"),
+        "The native pause prefix must run before the game's pause controller closes the real toolbelt HUD.");
+    foreach ((string type, string field) in new[]
+    {
+        ("UIPanel", "widgets"), ("UIPanel", "drawCalls"), ("UIWidget", "panel"), ("UIWidget", "drawCall"), ("UIDrawCall", "mMesh")
+    })
+        Check(ngui.Types.Single(candidate => candidate.Name == type).Fields.Single(candidate => candidate.Name == field).IsNotSerialized,
+            $"Native HUD snapshots must not clone NGUI's live render cache: {type}.{field}.");
     HashSet<string> runtimeAssemblies = new HashSet<string>(StringComparer.Ordinal)
     {
         "Assembly-CSharp", "UnityEngine.CoreModule", "UnityEngine.PhysicsModule", "UnityEngine.InputLegacyModule", "NGUI", "LogLibrary", "0Harmony"
@@ -345,7 +358,7 @@ void VerifyApi(string modPath, string gameDirectory)
     {
         XDocument document = XDocument.Load(Path.Combine(uiDirectory, filename));
         XElement[] nativeDisplays = document.Descendants("window").Where(window =>
-            new[] { "windowTargetBar", "windowEntering", "windowCompass", "HUDLeftStatBars", "HUDRightStatBars" }
+            new[] { "windowTargetBar", "windowEntering", "windowCompass", "HUDLeftStatBars", "HUDRightStatBars", "toolTipPopups" }
                 .Any(name => HudDefinition.HasName(window, name))).Select(window => new XElement(window)).ToArray();
         definition.Inject(document, "Waila.BlockHud, Waila", modern);
         SettingsUi.Inject(document, definition, "Waila.BlockHud, Waila", modern);
@@ -357,7 +370,17 @@ void VerifyApi(string modPath, string gameDirectory)
         Check(document.Descendants("window").Any(window => (string?)window.Attribute("name") == SettingsUi.PanelWindowId),
             $"Settings were not added to {filename} in {gameDirectory}.");
         if (filename == "windows.xml")
+        {
             NativeUiChecks.Run(document, definition, gameDirectory, modern, Check);
+            XElement popup = nativeDisplays.Single(window => HudDefinition.HasName(window, "toolTipPopups"));
+            XElement sample = document.Root!.Elements("window").Single(window => HudDefinition.HasName(window, SettingsHudPreview.NotificationId));
+            XElement label = sample.Element("label")!;
+            Check((string?)sample.Attribute("pos") == (string?)popup.Attribute("pos") &&
+                (string?)sample.Attribute("anchor") == (string?)popup.Attribute("anchor") &&
+                (string?)label.Attribute("font_size") == (string?)popup.Element("label")!.Attribute("font_size") &&
+                (string?)label.Attribute("upper_case") == "true" && (string?)label.Attribute("effect") == "outline",
+                "Notification samples must retain each installed vanilla version's exact native offset, anchor and text style.");
+        }
     }
 
     string undeadLegacy = Path.Combine(gameDirectory, "Mods/UndeadLegacy/UndeadLegacy.dll");
@@ -366,8 +389,11 @@ void VerifyApi(string modPath, string gameDirectory)
         XDocument overhaulUi = XDocument.Load(Path.Combine(gameDirectory, "Mods/UndeadLegacy/Config/XUi/windows.xml"));
         XElement pause = overhaulUi.Descendants("window").Single(window => HudDefinition.HasName(window, "ingameMenu"));
         XElement compass = overhaulUi.Descendants("window").Single(window => HudDefinition.HasName(window, "windowCompass"));
-        XDocument patchedWindows = new XDocument(new XElement("windows", new XElement("window", new XAttribute("name", "windowToolbelt")),
-            new XElement(pause), new XElement(compass)));
+        XElement toolbelt = overhaulUi.Descendants("window").Single(window => HudDefinition.HasName(window, "windowToolbelt"));
+        XElement stats = overhaulUi.Descendants("window").Single(window => HudDefinition.HasName(window, "windowHudLeft"));
+        XElement notification = overhaulUi.Descendants("window").Single(window => HudDefinition.HasName(window, "windowToolbeltTooltip"));
+        XDocument patchedWindows = new XDocument(new XElement("windows", new XElement(toolbelt), new XElement(stats),
+            new XElement(pause), new XElement(compass), new XElement(notification)));
         definition.Inject(patchedWindows, "Waila.BlockHud, Waila", false);
         SettingsUi.Inject(patchedWindows, definition, "Waila.BlockHud, Waila", false);
         NativeTargetBarChecks.VerifyLayout(patchedWindows, Check);
@@ -375,6 +401,10 @@ void VerifyApi(string modPath, string gameDirectory)
         Check(patchedWindows.Descendants().Count(element => HudDefinition.HasName(element, SettingsUi.MenuButtonId)) == 1,
             "The settings button must also fit Undead Legacy's replacement pause menu.");
         using ModuleDefinition overhaul = ModuleDefinition.ReadModule(undeadLegacy);
+        Check(overhaul.Types.Single(type => type.Name == "XUiC_ULM_InGameMenuWindow").Methods.Single(method => method.Name == "OnOpen")
+            .Body.Instructions.Any(instruction => instruction.Operand is MethodReference method &&
+                method.DeclaringType.Name == "XUiC_InGameMenuWindow" && method.Name == "OnOpen"),
+            "UL's pause controller must call the native pause method so its real HUD is captured before being hidden.");
         Check(overhaul.Types.Single(type => type.Name == "ULM_Target").Fields.Any(field =>
             field.Name == "IsBlock" && field.IsPublic && field.IsStatic && field.FieldType.FullName == "System.Boolean"),
             "UL's cached block-target reader must be a public static boolean field.");

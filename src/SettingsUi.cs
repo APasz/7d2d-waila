@@ -39,6 +39,9 @@ internal static class SettingsUi
     internal const int PositionGridWidth = PositionGridSide * PositionCellWidth;
     internal const int PositionGridHeight = PositionGridSide * PositionCellHeight;
 
+    private static readonly string[] pauseWindowIds = new[] { PanelWindowId, PreviewWindowId }
+        .Concat(SettingsHudPreview.WindowIds).ToArray();
+
     internal static readonly (HudSetting Id, SettingsPage Page)[] Rows =
     {
         (HudSetting.Enabled, SettingsPage.General),
@@ -152,6 +155,7 @@ internal static class SettingsUi
             if (theme == UiTheme.UndeadLegacy)
                 preview.Add(TargetEffects.CreatePreview());
             changed |= HudDefinition.AddWindow(root, preview);
+            changed |= SettingsHudPreview.Inject(root, modern);
             if (!menu.Descendants().Any(element => HudDefinition.HasName(element, MenuButtonId)))
             {
                 XElement options = grid.Elements().SingleOrDefault(element => HudDefinition.HasName(element, "btnOptions"))
@@ -168,7 +172,7 @@ internal static class SettingsUi
             }
             return changed;
         }
-        return root?.Name == "xui" && NativeUi.AddWindowReferences(root, "ingameMenu", PanelWindowId, PreviewWindowId);
+        return root?.Name == "xui" && NativeUi.AddWindowReferences(root, "ingameMenu", pauseWindowIds);
     }
 
     private static XElement CreatePanel(bool modern, string controller, UiTheme theme)

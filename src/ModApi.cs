@@ -32,6 +32,8 @@ public sealed class ModApi : IModApi
                 ?? throw new MissingMethodException(typeof(XUiFromXml).FullName, nameof(XUiFromXml.Load));
             Harmony harmony = new Harmony("apasz.waila");
             harmony.Patch(load, prefix: new HarmonyMethod(typeof(ModApi), nameof(BeforeLoadUi)));
+            try { SettingsHudPreview.Install(harmony); }
+            catch (Exception exception) { ReportFailure("Could not enable the native HUD preview in settings. Waila's target preview remains available.", exception); }
             foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
                 if (assembly.GetName().Name != "UndeadLegacy")

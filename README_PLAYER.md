@@ -21,6 +21,8 @@ To uninstall, exit the game and remove `Mods/Waila/`.
 
 Open the pause menu → **Waila settings**. Arrows change options and update the preview. **Done** or Escape saves; **Reset Page** resets only the current page.
 
+The settings screen shows a read-only snapshot of your native HUD, including its toolbelt, stats, buffs and active-item display. It preserves your game version's shapes, placement, scale and HUD options; values stay frozen until you reopen the pause menu. A sample area/weather notice uses the native banner layout. A localized placeholder above the toolbelt uses your version's notification style: outlined text in vanilla, or UL's custom banner. It appears even when no notification was active; a live or captured real notification takes precedence. These previews disappear when settings close.
+
 | Page | Controls |
 | --- | --- |
 | General | HUD visibility, name/HP/bar, element order, global range and refresh interval. |

@@ -201,7 +201,7 @@ internal static class SettingsBehaviorChecks
         XDocument groups = XDocument.Parse("<xui><ruleset><window_group name='ingameMenu'><window name='ingameMenu'/></window_group></ruleset><window_group name='ingameMenu'><window name='ingameMenu'/></window_group></xui>");
         SettingsUi.Inject(groups, definition, "Waila.BlockHud, Waila", false);
         SettingsUi.Inject(groups, definition, "Waila.BlockHud, Waila", false);
-        check(groups.Descendants("window_group").All(group => group.Elements("window").Count() == 3),
+        check(groups.Descendants("window_group").All(group => group.Elements("window").Count() == 3 + SettingsHudPreview.WindowIds.Length),
             "Both UI generations attach settings and preview exactly once.");
 
         XUiController root = TestUi.CreateRoot(document, new LocalPlayerUI { xui = new XUi(nestedAnchors: modern) });
