@@ -1,11 +1,21 @@
 using System;
 using System.Collections.Generic;
+using InControl;
 using UnityEngine;
 
 namespace Waila;
 
 public sealed class SettingsPanel : XUiController
 {
+    private enum BindingCaptureState
+    {
+        Inactive,
+        WaitingForOpeningRelease,
+        Listening,
+        WaitingForBindingRelease,
+        WaitingForCancelRelease
+    }
+
     private readonly Dictionary<XUiController, (HudSetting Setting, Adjustment Direction, SettingsPage Page)> actions =
         new Dictionary<XUiController, (HudSetting, Adjustment, SettingsPage)>();
     private readonly Dictionary<HudSetting, (XUiV_Label View, Color Colour)> values = new Dictionary<HudSetting, (XUiV_Label, Color)>();
@@ -16,6 +26,7 @@ public sealed class SettingsPanel : XUiController
     private readonly Dictionary<XUiController, HudAnchor> positions = new Dictionary<XUiController, HudAnchor>();
     private readonly XUiV_Sprite[] colourBands = new XUiV_Sprite[SettingsUi.MaximumColourBands];
     private readonly XUiV_Label[] globalRanges = new XUiV_Label[2];
+    private readonly List<(PlayerActionsBase Actions, bool Enabled)> capturedActions = new List<(PlayerActionsBase, bool)>();
     private XUiV_Sprite positionMarker = null!;
     private XUiV_Label positionHint = null!;
     private XUiController? hoveredPosition;
@@ -26,8 +37,17 @@ public sealed class SettingsPanel : XUiController
     private XUiView menu = null!;
     private XUiV_Label status = null!;
     private XUiV_Sprite fullColour = null!;
+    private XUiController bindButton = null!;
+    private XUiController clearBindingButton = null!;
+    private XUiV_Label bindingValue = null!;
+    private BindingCaptureState captureState;
+    private HudBinding pendingBinding;
+    private InputDevice? pendingController;
+    private (XUiWindowGroup Group, GUIWindowManager Manager, int UiId, SettingsStore Preferences)? captureContext;
+    private bool previousInputLock;
     private bool opened;
     private bool IsEditing => opened && ReferenceEquals(ModApi.PreviewOwner, this);
+    private bool IsCapturingBinding => captureState != BindingCaptureState.Inactive;
     internal SettingsPage Page { get; private set; }
 
     internal static bool OwnsPreview(XUiWindowGroup? group) => group != null &&
@@ -43,6 +63,9 @@ public sealed class SettingsPanel : XUiController
         resetButton = this.RequiredButton(SettingsUi.ResetId);
         status = this.RequiredView<XUiV_Label>(SettingsUi.StatusId);
         title = this.RequiredView<XUiV_Label>(SettingsUi.TitleId);
+        bindButton = this.RequiredButton(SettingsUi.BindId);
+        clearBindingButton = this.RequiredButton(SettingsUi.ClearBindingId);
+        bindingValue = this.RequiredView<XUiV_Label>(SettingsUi.BindingValueId);
         positionMarker = this.RequiredView<XUiV_Sprite>(SettingsUi.PositionMarkerId);
         positionHint = this.RequiredView<XUiV_Label>(SettingsUi.PositionHintId);
         foreach (SettingsPage page in Enum.GetValues(typeof(SettingsPage)))
@@ -92,7 +115,10 @@ public sealed class SettingsPanel : XUiController
         menuButton.OnPress += OpenSettings;
         doneButton.OnPress += Done;
         resetButton.OnPress += Reset;
+        bindButton.OnPress += Bind;
+        clearBindingButton.OnPress += ClearBinding;
         Localization.LanguageSelected += OnLanguageSelected;
+        Application.focusChanged += OnFocusChanged;
     }
 
     public override void OnOpen()
@@ -110,9 +136,69 @@ public sealed class SettingsPanel : XUiController
         base.OnClose();
     }
 
+    public override void Update(float deltaTime)
+    {
+        base.Update(deltaTime);
+        if (!IsCapturingBinding)
+            return;
+        try { UpdateBindingCapture(); }
+        catch
+        {
+            CancelBinding();
+            throw;
+        }
+    }
+
+    private void UpdateBindingCapture()
+    {
+        if (!OwnsCaptureContext() || !Application.isFocused)
+        {
+            CancelBinding();
+            return;
+        }
+        if (captureState != BindingCaptureState.WaitingForCancelRelease && Input.GetKeyDown(KeyCode.Escape))
+        {
+            captureState = BindingCaptureState.WaitingForCancelRelease;
+            RefreshBindingValue();
+        }
+        // Wait for the opening click/button, then commit on release so menu actions can cancel capture first.
+        switch (captureState)
+        {
+            case BindingCaptureState.WaitingForOpeningRelease:
+                if (!HudBinding.AnyTriggerHeld())
+                    captureState = BindingCaptureState.Listening;
+                break;
+            case BindingCaptureState.Listening:
+                if (HudBinding.TryCapture(out pendingBinding))
+                {
+                    pendingController = pendingBinding.Controller != InputControlType.None ? InputManager.ActiveDevice : null;
+                    captureState = BindingCaptureState.WaitingForBindingRelease;
+                    RefreshBindingValue();
+                }
+                break;
+            case BindingCaptureState.WaitingForBindingRelease:
+                if (pendingController != null && !pendingController.IsAttached)
+                    CancelBinding();
+                else if (!pendingBinding.ReadTrigger(pendingController))
+                {
+                    HudBinding captured = pendingBinding;
+                    CancelBinding();
+                    ApplySettings(ModApi.Preferences!.Current.With(binding: captured));
+                }
+                break;
+            case BindingCaptureState.WaitingForCancelRelease:
+                if (!Input.GetKey(KeyCode.Escape))
+                    CancelBinding();
+                break;
+            default:
+                throw new InvalidOperationException("Invalid Waila binding capture state.");
+        }
+    }
+
     public override void Cleanup()
     {
         Localization.LanguageSelected -= OnLanguageSelected;
+        Application.focusChanged -= OnFocusChanged;
         if (IsEditing)
             ModApi.Preferences?.Save();
         EndPreview();
@@ -131,6 +217,10 @@ public sealed class SettingsPanel : XUiController
             doneButton.OnPress -= Done;
         if (resetButton != null)
             resetButton.OnPress -= Reset;
+        if (bindButton != null)
+            bindButton.OnPress -= Bind;
+        if (clearBindingButton != null)
+            clearBindingButton.OnPress -= ClearBinding;
         actions.Clear();
         values.Clear();
         labels.Clear();
@@ -144,6 +234,7 @@ public sealed class SettingsPanel : XUiController
     {
         if (!IsOpen || ModApi.Preferences == null)
             return;
+        ModApi.PreviewOwner?.CancelBinding();
         opened = true;
         menu.IsVisible = false;
         ViewComponent.IsVisible = true;
@@ -164,6 +255,7 @@ public sealed class SettingsPanel : XUiController
 
     private void ShowPage(SettingsPage selected)
     {
+        CancelBinding();
         ClearPositionHint();
         Page = selected;
         foreach (KeyValuePair<SettingsPage, XUiView> page in pages)
@@ -181,6 +273,12 @@ public sealed class SettingsPanel : XUiController
     }
 
     private void OnLanguageSelected(string language) => RefreshText();
+
+    private void OnFocusChanged(bool focused)
+    {
+        if (!focused)
+            CancelBinding();
+    }
 
     private void RefreshTitle() => title.SetTextIfChanged(Text.Format("wailaPageTitle", Text.Get(SettingsUi.TabId(Page))));
 
@@ -201,6 +299,7 @@ public sealed class SettingsPanel : XUiController
         (HudSetting setting, Adjustment direction, SettingsPage page) = actions[sender];
         if (page != Page || !SettingsUi.CanAdjust(setting, ModApi.Preferences.Current))
             return;
+        CancelBinding();
         DistanceStep step = DistanceStep.Normal;
         if (setting == HudSetting.Distance || setting is >= HudSetting.CreaturesDistance and <= HudSetting.TurretsDistance)
         {
@@ -216,7 +315,93 @@ public sealed class SettingsPanel : XUiController
     {
         if (!IsEditing || ModApi.Preferences == null || ModApi.Definition == null)
             return;
+        CancelBinding();
         ApplySettings(SettingsUi.ResetPage(ModApi.Preferences.Current, ModApi.Definition.Defaults, Page));
+    }
+
+    private void Bind(XUiController sender, int _)
+    {
+        if (!IsOpen || !IsEditing || Page != SettingsPage.Controls || ModApi.Preferences == null)
+            return;
+        if (IsCapturingBinding)
+        {
+            CancelBinding();
+            return;
+        }
+        LocalPlayerUI playerUi = WindowGroup?.playerUI
+            ?? throw new InvalidOperationException("Waila cannot capture a binding without a player UI.");
+        XUi ui = playerUi.xui;
+        if (!playerUi || !ui)
+            throw new InvalidOperationException("Waila cannot capture a binding without a live UI.");
+        captureContext = (WindowGroup!, playerUi.windowManager, ui.GetInstanceID(), ModApi.Preferences);
+        previousInputLock = playerUi.windowManager.IsInputLocked;
+        captureState = BindingCaptureState.WaitingForOpeningRelease;
+        try
+        {
+            playerUi.windowManager.IsInputLocked = true;
+            // Suspend the same action sets as the native binding dialog, without sharing its global restore snapshot.
+            foreach (PlayerActionsBase actions in Platform.PlatformManager.NativePlatform.Input.ActionSets)
+            {
+                capturedActions.Add((actions, actions.Enabled));
+                actions.Enabled = false;
+            }
+            RefreshBindingValue();
+        }
+        catch
+        {
+            CancelBinding();
+            throw;
+        }
+    }
+
+    private void ClearBinding(XUiController sender, int _)
+    {
+        if (!IsOpen || !IsEditing || Page != SettingsPage.Controls || ModApi.Preferences == null)
+            return;
+        CancelBinding();
+        ApplySettings(ModApi.Preferences.Current.With(binding: default(HudBinding)));
+    }
+
+    private void CancelBinding()
+    {
+        if (!IsCapturingBinding)
+            return;
+        captureState = BindingCaptureState.Inactive;
+        pendingBinding = default;
+        pendingController = null;
+        foreach ((PlayerActionsBase actions, bool enabled) in capturedActions)
+            actions.Enabled = enabled;
+        capturedActions.Clear();
+        if (captureContext.HasValue)
+            captureContext.Value.Manager.IsInputLocked = previousInputLock;
+        captureContext = null;
+        RefreshBindingValue();
+    }
+
+    private bool OwnsCaptureContext()
+    {
+        if (!IsOpen || !IsEditing || Page != SettingsPage.Controls || !captureContext.HasValue)
+            return false;
+        var context = captureContext.Value;
+        LocalPlayerUI? playerUi = WindowGroup?.playerUI;
+        XUi? ui = playerUi ? playerUi!.xui : null;
+        return ReferenceEquals(WindowGroup, context.Group) && ReferenceEquals(playerUi?.windowManager, context.Manager) &&
+            ui && ui!.GetInstanceID() == context.UiId && ReferenceEquals(ModApi.Preferences, context.Preferences);
+    }
+
+    private void RefreshBindingValue()
+    {
+        if (bindingValue == null || ModApi.Preferences == null)
+            return;
+        string value = captureState switch
+        {
+            BindingCaptureState.Inactive => ModApi.Preferences.Current.Binding.DisplayValue(),
+            BindingCaptureState.WaitingForOpeningRelease or BindingCaptureState.Listening => Text.Get("wailaBindingListening"),
+            BindingCaptureState.WaitingForBindingRelease => Text.Format("wailaBindingRelease", pendingBinding.DisplayValue()),
+            BindingCaptureState.WaitingForCancelRelease => Text.Format("wailaBindingRelease", KeyCode.Escape),
+            _ => throw new InvalidOperationException("Invalid Waila binding capture state.")
+        };
+        bindingValue.SetTextIfChanged(value);
     }
 
     private void SelectPosition(XUiController sender, int _)
@@ -268,6 +453,7 @@ public sealed class SettingsPanel : XUiController
     {
         if (!IsEditing || ModApi.Preferences == null)
             return;
+        CancelBinding();
         if (!ModApi.Preferences.Save())
         {
             RefreshValues();
@@ -281,6 +467,7 @@ public sealed class SettingsPanel : XUiController
 
     private void EndPreview()
     {
+        CancelBinding();
         ClearPositionHint();
         opened = false;
         if (ReferenceEquals(ModApi.PreviewOwner, this))
@@ -291,6 +478,7 @@ public sealed class SettingsPanel : XUiController
     {
         SettingsStore preferences = ModApi.Preferences ?? throw new InvalidOperationException("Waila settings are not initialized.");
         HudSettings current = preferences.Current;
+        RefreshBindingValue();
         foreach (var value in values)
         {
             value.Value.View.SetTextIfChanged(current.DisplayValue(value.Key));

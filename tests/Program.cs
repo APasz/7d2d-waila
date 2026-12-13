@@ -137,6 +137,7 @@ EntityBehaviorChecks.Run(definition, Check);
 EntityLingerChecks.Run(definition, Check);
 EntityDistanceChecks.Run(definition, Check);
 EntityNameChecks.Run(definition, Check);
+HudInputChecks.Run(definition, Check);
 HealthColourChecks.Run(definition, Check);
 SettingsBehaviorChecks.Run(definition, Check);
 SettingsHudPreviewChecks.Run(definition, Check);
@@ -145,6 +146,7 @@ HudLayoutChecks.Run(definition, Check);
 NativeTargetBarChecks.Run(Check);
 EffectBehaviorChecks.Run(definition, Check);
 LocalizationChecks.Run(definition, Check);
+Check(UnityEngine.Application.FocusSubscribers == 0, "All HUD and settings focus handlers are released after cleanup.");
 
 Console.WriteLine($"Passed {checks} behavior checks.");
 if (args.Length > 0)
@@ -269,7 +271,7 @@ void VerifyApi(string modPath, string gameDirectory)
             $"Native HUD snapshots must not clone NGUI's live render cache: {type}.{field}.");
     HashSet<string> runtimeAssemblies = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Assembly-CSharp", "UnityEngine.CoreModule", "UnityEngine.PhysicsModule", "UnityEngine.InputLegacyModule", "NGUI", "LogLibrary", "0Harmony"
+        "Assembly-CSharp", "UnityEngine.CoreModule", "UnityEngine.PhysicsModule", "UnityEngine.InputLegacyModule", "InControl", "NGUI", "LogLibrary", "0Harmony"
     };
     foreach (AssemblyNameReference reference in module.AssemblyReferences.Where(reference => runtimeAssemblies.Contains(reference.Name)))
     {

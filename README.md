@@ -2,7 +2,7 @@
 
 A client HUD showing the name and current / maximum health or durability of the target under the crosshair. Covers blocks, terrain, containers, doors, creatures, NPCs, players, vehicles, drones and deployed robotic turrets/sledges.
 
-Includes in-game controls for visibility, category ranges, position, scale, element order and health colours, plus Undead Legacy effect docking and compatible naming-mod support.
+Includes in-game controls for visibility, a configurable toggle/hold HUD binding, category ranges, position, scale, element order and health colours, plus Undead Legacy effect docking and compatible naming-mod support.
 
 ## Use
 

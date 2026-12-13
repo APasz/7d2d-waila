@@ -10,7 +10,8 @@ internal enum SettingsPage
     Targets,
     Layout,
     Effects,
-    Colours
+    Colours,
+    Controls
 }
 
 internal static class SettingsUi
@@ -27,6 +28,9 @@ internal static class SettingsUi
     internal const string PositionHintId = "wailaPositionHint";
     internal const string ColourStripId = "wailaColourStrip";
     internal const string FullColourId = "wailaFullColour";
+    internal const string BindId = "wailaBind";
+    internal const string ClearBindingId = "wailaClearBinding";
+    internal const string BindingValueId = "wailaBindingValue";
     internal const int ColourStripWidth = 600;
     internal const int ColourStripHeight = 6;
     internal const int ColourStripGap = 3;
@@ -51,6 +55,9 @@ internal static class SettingsUi
         (HudSetting.ElementOrder, SettingsPage.General),
         (HudSetting.Distance, SettingsPage.General),
         (HudSetting.Interval, SettingsPage.General),
+        (HudSetting.KeyMode, SettingsPage.Controls),
+        (HudSetting.HiddenNativeBar, SettingsPage.Controls),
+        (HudSetting.HiddenEffects, SettingsPage.Controls),
         (HudSetting.Anchor, SettingsPage.Layout),
         (HudSetting.Horizontal, SettingsPage.Layout),
         (HudSetting.Vertical, SettingsPage.Layout),
@@ -132,6 +139,8 @@ internal static class SettingsUi
         SettingsPage.Layout => current.With(anchor: defaults.Anchor, x: defaults.X, y: defaults.Y, scale: defaults.Scale),
         SettingsPage.Effects => current.With(effects: defaults.Effects),
         SettingsPage.Colours => current.With(colours: defaults.Colours),
+        SettingsPage.Controls => current.With(binding: defaults.Binding, keyMode: defaults.KeyMode,
+            showNativeBarWhenHidden: defaults.ShowNativeBarWhenHidden, keepEffectsWhenHidden: defaults.KeepEffectsWhenHidden),
         _ => throw new ArgumentOutOfRangeException(nameof(page))
     };
 
@@ -217,7 +226,7 @@ internal static class SettingsUi
             int labelFont = modernStyle ? 24 : 26;
             if (targets)
                 labelFont -= 2;
-            int firstRow = targets ? 168 : layout ? 376 : 136;
+            int firstRow = targets ? 168 : layout ? 376 : page == SettingsPage.Controls ? 264 : 136;
             const int lastRow = 500;
             int spacing = Math.Min(modernStyle ? 40 : 44, (lastRow - firstRow) / Math.Max(1, rows.Length - 1));
             if (targets)
@@ -227,6 +236,12 @@ internal static class SettingsUi
             if (layout)
                 content.Add(NativeUi.Label(PositionHintId, string.Empty, 20, -138, 600, 24, 20, "center"),
                     PositionPicker(theme));
+            if (page == SettingsPage.Controls)
+                content.Add(NativeUi.LocalizedLabel("wailaBindingLabel", "wailaBindingLabel", 20, -138, 280, 32, labelFont,
+                        modernStyle ? "left" : "right"),
+                    NativeUi.Label(BindingValueId, string.Empty, 320, -138, 300, 32, 20, "center"),
+                    NativeUi.Button(BindId, 320, -184, 140, theme), NativeUi.Button(ClearBindingId, 480, -184, 140, theme),
+                    NativeUi.LocalizedLabel("wailaControlsNote", "wailaControlsNote", 20, -414, 600, 110, 18));
             int index = 0;
             foreach ((HudSetting id, _) in rows)
             {
@@ -348,7 +363,7 @@ internal static class SettingsUi
         if (modernStyle)
             selector.Add(NativeUi.Sprite("menu_empty", "180,180,180,255", width - 72, 1, 36, -31));
         XElement value = NativeUi.Label(ValueId(setting), string.Empty, ul ? 41 : 36, modernStyle ? -2 : -3,
-            width - (ul ? 82 : 72), modernStyle ? 28 : 30, modernStyle ? 24 : 26, "center");
+            width - (ul ? 82 : 72), modernStyle ? 28 : 30, setting == HudSetting.KeyMode ? 20 : modernStyle ? 24 : 26, "center");
         selector.Add(value);
         foreach (Adjustment direction in new[] { Adjustment.Decrease, Adjustment.Increase })
         {

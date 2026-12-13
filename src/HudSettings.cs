@@ -58,7 +58,10 @@ internal enum HudSetting
     PlayersDistance,
     VehiclesDistance,
     DronesDistance,
-    TurretsDistance
+    TurretsDistance,
+    KeyMode,
+    HiddenNativeBar,
+    HiddenEffects
 }
 
 internal enum HudElement
@@ -120,9 +123,14 @@ internal sealed class HudSettings
         includeTerrain: true, anchor: HudAnchor.Top, x: -HudLayout.Width / 2, y: -140, scale: 1f,
         showBlocks: true, showEntities: true, showCreatures: true, showPlayers: true, showVehicles: true,
         showDrones: true, showTurrets: true, effects: EffectSettings.Defaults, colours: HealthColours.Defaults,
-        showTargetName: true, elementOrder: HudElementOrder.NameHealthBar, distances: default(EntityDistances));
+        showTargetName: true, elementOrder: HudElementOrder.NameHealthBar, distances: default(EntityDistances),
+        binding: default, keyMode: HudKeyMode.Toggle, showNativeBarWhenHidden: false, keepEffectsWhenHidden: false);
 
     public bool Enabled { get; }
+    internal HudBinding Binding { get; }
+    internal HudKeyMode KeyMode { get; }
+    internal bool ShowNativeBarWhenHidden { get; }
+    internal bool KeepEffectsWhenHidden { get; }
     public float MaxDistance { get; }
     internal float MaximumTargetDistance { get; }
     internal float MaximumEntityDistance { get; }
@@ -161,9 +169,16 @@ internal sealed class HudSettings
     private HudSettings(bool enabled, float maxDistance, float updateInterval, bool showHealthNumbers,
         bool showHealthBar, bool includeTerrain, HudAnchor anchor, int x, int y, float scale,
         bool showBlocks, bool showEntities, bool showCreatures, bool showPlayers, bool showVehicles, bool showDrones, bool showTurrets,
-        EffectSettings effects, HealthColours colours, bool showTargetName, HudElementOrder elementOrder, EntityDistances distances)
+        EffectSettings effects, HealthColours colours, bool showTargetName, HudElementOrder elementOrder, EntityDistances distances,
+        HudBinding binding, HudKeyMode keyMode, bool showNativeBarWhenHidden, bool keepEffectsWhenHidden)
     {
         Enabled = enabled;
+        Binding = binding;
+        if (!Enum.IsDefined(typeof(HudKeyMode), keyMode))
+            throw new ArgumentOutOfRangeException(nameof(keyMode));
+        KeyMode = keyMode;
+        ShowNativeBarWhenHidden = showNativeBarWhenHidden;
+        KeepEffectsWhenHidden = keepEffectsWhenHidden;
         MaxDistance = DistanceRange.Validate(maxDistance, "max_distance");
         Distances = distances;
         UpdateInterval = IntervalRange.Validate(updateInterval, "update_interval");
@@ -203,7 +218,8 @@ internal sealed class HudSettings
         HudAnchor? anchor = null, int? x = null, int? y = null, float? scale = null,
         bool? showBlocks = null, bool? showEntities = null, bool? showCreatures = null, bool? showPlayers = null,
         bool? showVehicles = null, bool? showDrones = null, bool? showTurrets = null, EffectSettings? effects = null, HealthColours? colours = null,
-        bool? showTargetName = null, HudElementOrder? elementOrder = null, EntityDistances? distances = null)
+        bool? showTargetName = null, HudElementOrder? elementOrder = null, EntityDistances? distances = null,
+        HudBinding? binding = null, HudKeyMode? keyMode = null, bool? showNativeBarWhenHidden = null, bool? keepEffectsWhenHidden = null)
     {
         if ((enabled == null || enabled == Enabled) && (maxDistance == null || maxDistance == MaxDistance) &&
             (updateInterval == null || updateInterval == UpdateInterval) && (showHealthNumbers == null || showHealthNumbers == ShowHealthNumbers) &&
@@ -214,13 +230,17 @@ internal sealed class HudSettings
             (showVehicles == null || showVehicles == ShowVehicles) && (showDrones == null || showDrones == ShowDrones) && (showTurrets == null || showTurrets == ShowTurrets) &&
             (effects == null || Effects.Equals(effects.Value)) && (colours == null || Colours.Equals(colours.Value)) &&
             (showTargetName == null || showTargetName == ShowTargetName) && (elementOrder == null || elementOrder == ElementOrder) &&
-            (distances == null || Distances.Equals(distances.Value)))
+            (distances == null || Distances.Equals(distances.Value)) && (binding == null || Binding.Equals(binding.Value)) &&
+            (keyMode == null || keyMode == KeyMode) &&
+            (showNativeBarWhenHidden == null || showNativeBarWhenHidden == ShowNativeBarWhenHidden) &&
+            (keepEffectsWhenHidden == null || keepEffectsWhenHidden == KeepEffectsWhenHidden))
             return this;
         return new HudSettings(enabled ?? Enabled, maxDistance ?? MaxDistance, updateInterval ?? UpdateInterval,
             showHealthNumbers ?? ShowHealthNumbers, showHealthBar ?? ShowHealthBar, includeTerrain ?? IncludeTerrain,
             anchor ?? Anchor, x ?? X, y ?? Y, scale ?? Scale, showBlocks ?? ShowBlocks, showEntities ?? ShowEntities,
             showCreatures ?? ShowCreatures, showPlayers ?? ShowPlayers, showVehicles ?? ShowVehicles, showDrones ?? ShowDrones, showTurrets ?? ShowTurrets,
-            effects ?? Effects, colours ?? Colours, showTargetName ?? ShowTargetName, elementOrder ?? ElementOrder, distances ?? Distances);
+            effects ?? Effects, colours ?? Colours, showTargetName ?? ShowTargetName, elementOrder ?? ElementOrder, distances ?? Distances,
+            binding ?? Binding, keyMode ?? KeyMode, showNativeBarWhenHidden ?? ShowNativeBarWhenHidden, keepEffectsWhenHidden ?? KeepEffectsWhenHidden);
     }
 
     public static HudSettings Read(XElement root, HudAnchor anchor, int x, int y, HudSettings? defaults = null)
@@ -236,7 +256,9 @@ internal sealed class HudSettings
             XmlConfig.ReadBool(root, "show_turrets", fallback.ShowTurrets), EffectSettings.Read(root, fallback.Effects),
             HealthColours.Read(root, fallback.Colours), XmlConfig.ReadBool(root, "show_target_name", fallback.ShowTargetName),
             XmlConfig.ReadEnum(root, "element_order", fallback.ElementOrder),
-            EntityDistances.Read(root, fallback.Distances));
+            EntityDistances.Read(root, fallback.Distances), HudBinding.Read(root, fallback.Binding), XmlConfig.ReadEnum(root, "hotkey_mode", fallback.KeyMode),
+            XmlConfig.ReadBool(root, "hidden_native_bar", fallback.ShowNativeBarWhenHidden),
+            XmlConfig.ReadBool(root, "hidden_effects", fallback.KeepEffectsWhenHidden));
     }
 
     public XElement ToXml()
@@ -249,6 +271,10 @@ internal sealed class HudSettings
             new XAttribute("show_players", ShowPlayers), new XAttribute("show_vehicles", ShowVehicles), new XAttribute("show_drones", ShowDrones), new XAttribute("show_turrets", ShowTurrets),
             new XAttribute("show_target_name", ShowTargetName), new XAttribute("element_order", ElementOrder),
             new XAttribute("anchor", Anchor), new XAttribute("x", X), new XAttribute("y", Y), new XAttribute("scale", Scale));
+        Binding.Write(root);
+        root.SetAttributeValue("hotkey_mode", KeyMode);
+        root.SetAttributeValue("hidden_native_bar", ShowNativeBarWhenHidden);
+        root.SetAttributeValue("hidden_effects", KeepEffectsWhenHidden);
         Effects.Write(root);
         Colours.Write(root);
         Distances.Write(root);
@@ -262,6 +288,9 @@ internal sealed class HudSettings
         return setting switch
         {
             HudSetting.Enabled => With(enabled: !Enabled),
+            HudSetting.KeyMode => With(keyMode: Cycle(KeyMode, direction)),
+            HudSetting.HiddenNativeBar => With(showNativeBarWhenHidden: !ShowNativeBarWhenHidden),
+            HudSetting.HiddenEffects => With(keepEffectsWhenHidden: !KeepEffectsWhenHidden),
             HudSetting.Blocks => With(showBlocks: !ShowBlocks),
             HudSetting.Entities => With(showEntities: !ShowEntities),
             HudSetting.Creatures => With(showCreatures: !ShowCreatures),
@@ -289,6 +318,9 @@ internal sealed class HudSettings
     public string DisplayValue(HudSetting setting) => setting switch
     {
         HudSetting.Enabled => OnOff(Enabled),
+        HudSetting.KeyMode => Text.Enum(KeyMode),
+        HudSetting.HiddenNativeBar => Text.Get(ShowNativeBarWhenHidden ? "wailaHiddenRestore" : "wailaHiddenSuppress"),
+        HudSetting.HiddenEffects => Text.Get(KeepEffectsWhenHidden ? "wailaHiddenNative" : "wailaHiddenHide"),
         HudSetting.Blocks => OnOff(ShowBlocks),
         HudSetting.Entities => OnOff(ShowEntities),
         HudSetting.Creatures => OnOff(ShowCreatures),

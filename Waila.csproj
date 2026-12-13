@@ -26,6 +26,7 @@
         <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="UnityEngine.PhysicsModule" HintPath="$(GameManagedDir)/UnityEngine.PhysicsModule.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(GameManagedDir)/UnityEngine.InputLegacyModule.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="InControl" HintPath="$(GameManagedDir)/InControl.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="NGUI" HintPath="$(GameManagedDir)/NGUI.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="LogLibrary" HintPath="$(GameManagedDir)/LogLibrary.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="0Harmony" HintPath="$(HarmonyDir)/0Harmony.dll" Private="false" ExternallyResolved="true" />

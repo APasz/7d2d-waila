@@ -53,10 +53,9 @@ public sealed class TargetEffects : XUiController
     public override void Update(float deltaTime)
     {
         base.Update(deltaTime);
-        if (failed)
+        if (failed && preview)
         {
-            if (preview)
-                ViewComponent.IsVisible = false;
+            ViewComponent.IsVisible = false;
             return;
         }
         try
@@ -68,7 +67,7 @@ public sealed class TargetEffects : XUiController
             HudSettings? settings = ModApi.Preferences?.Current;
             HudDefinition? definition = ModApi.Definition;
             bool active = preview ? hud?.IsOpen == true && SettingsPanel.OwnsPreview(WindowGroup)
-                : hud?.ReplacesNativeBar(false) == true;
+                : hud?.OwnsNativeDisplay(false) == true;
             if (!IsOpen || !active || settings == null || definition == null || (preview && (!settings.Enabled || !settings.EntitiesEnabled)))
             {
                 Restore(visible: !preview);
@@ -80,7 +79,12 @@ public sealed class TargetEffects : XUiController
                 Restore(visible: false);
                 return;
             }
-            if (effects.Placement == EffectPlacement.Native)
+            if (!preview && hud!.HiddenByKeybind)
+            {
+                Restore(visible: settings.KeepEffectsWhenHidden);
+                return;
+            }
+            if (failed || effects.Placement == EffectPlacement.Native)
             {
                 Restore(visible: !preview);
                 return;

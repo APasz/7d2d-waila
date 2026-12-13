@@ -163,7 +163,7 @@ internal static class LocalizationChecks
                     "Every marked static label refreshes through the native translation lookup in every UI theme.");
             }
             foreach (string id in Enum.GetValues<SettingsPage>().Select(SettingsUi.TabId)
-                .Concat(new[] { SettingsUi.MenuButtonId, SettingsUi.DoneId, SettingsUi.ResetId }))
+                .Concat(new[] { SettingsUi.MenuButtonId, SettingsUi.DoneId, SettingsUi.ResetId, SettingsUi.BindId, SettingsUi.ClearBindingId }))
                 check(root.GetChildById(id)!.RequiredView<XUiV_Label>("btnLabel").Text == catalogue[id],
                     "Template and generated button captions follow language changes without changing their input controllers.");
             foreach (XElement element in document.Descendants().Where(element => element.Attribute(Text.TooltipAttribute) != null))

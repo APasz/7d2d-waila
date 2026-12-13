@@ -259,8 +259,28 @@ public sealed class GUIWindowManager
 {
     public bool HudEnabled { get; set; } = true;
     public bool ModalOpen { get; set; }
+    public bool CursorOpen { get; set; }
+    public bool InputActive { get; set; }
+    public bool IsInputLocked;
     public bool IsHUDEnabled() => HudEnabled;
     public bool IsModalWindowOpen() => ModalOpen;
+    public bool IsCursorWindowOpen() => CursorOpen;
+    public bool IsInputActive() => InputActive;
+}
+
+public sealed class PlayerActionsBase
+{
+    private bool enabled = true;
+    internal Action<bool>? BeforeEnabledChange { get; set; }
+    public bool Enabled
+    {
+        get => enabled;
+        set
+        {
+            BeforeEnabledChange?.Invoke(value);
+            enabled = value;
+        }
+    }
 }
 
 public static class Localization
@@ -520,12 +540,47 @@ namespace Waila
 
 namespace UnityEngine
 {
-    public enum KeyCode { LeftControl, RightControl, LeftShift, RightShift }
+    public enum KeyCode
+    {
+        None = 0, Escape = 27, Space = 32, Alpha0 = 48, Alpha9 = 57, A = 97, H = 104, J = 106,
+        RightShift = 303, LeftShift = 304, RightControl = 305, LeftControl = 306,
+        RightAlt = 307, LeftAlt = 308, RightCommand = 309, LeftCommand = 310,
+        LeftWindows = 311, RightWindows = 312, AltGr = 313,
+        Mouse0 = 323, Mouse1, Mouse2, Mouse3, Mouse4, Mouse5, Mouse6,
+        JoystickButton0 = 330
+    }
+
+    public static class Application
+    {
+        private static bool focused = true;
+        public static event Action<bool>? focusChanged;
+        internal static int FocusSubscribers => focusChanged?.GetInvocationList().Length ?? 0;
+        public static bool isFocused
+        {
+            get => focused;
+            set
+            {
+                if (focused == value)
+                    return;
+                focused = value;
+                focusChanged?.Invoke(value);
+            }
+        }
+    }
 
     public static class Input
     {
         internal static HashSet<KeyCode> HeldKeys { get; } = new HashSet<KeyCode>();
-        public static bool GetKey(KeyCode key) => HeldKeys.Contains(key);
+        internal static HashSet<KeyCode> PressedKeys { get; } = new HashSet<KeyCode>();
+        internal static int KeyReads { get; private set; }
+        public static bool anyKey => HeldKeys.Count != 0;
+        public static bool anyKeyDown => PressedKeys.Count != 0;
+        public static bool GetKey(KeyCode key)
+        {
+            KeyReads++;
+            return HeldKeys.Contains(key);
+        }
+        public static bool GetKeyDown(KeyCode key) => PressedKeys.Contains(key);
     }
 
     public enum QueryTriggerInteraction { UseGlobal, Ignore, Collide }

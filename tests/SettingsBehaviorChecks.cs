@@ -242,6 +242,7 @@ internal static class SettingsBehaviorChecks
             ModApi.Preferences.Update(definition.Defaults);
             panel.RequiredButton(SettingsUi.ResetId).Pressed(PrimaryClick);
             CheckMenuControls((SettingsPanel)panel, check);
+            BindingCaptureChecks.Run((SettingsPanel)panel, check);
             CheckUnchangedInputs((SettingsPanel)panel, check);
             CheckInactiveInputs((SettingsPanel)panel, check);
             XUiView generalPage = panel.RequiredView<XUiView>(SettingsUi.PageId(SettingsPage.General));

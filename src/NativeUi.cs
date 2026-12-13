@@ -155,7 +155,7 @@ internal static class NativeUi
                 new XAttribute("width", width + 2), new XAttribute("height", 39),
                 new XElement("simplebutton", new XAttribute("name", "tabButton"), new XAttribute("pos", "0,-2"),
                     new XAttribute("depth", 2), new XAttribute("width", width), new XAttribute("height", 36),
-                    new XAttribute("font_size", 26), new XAttribute("caption", string.Empty),
+                    new XAttribute("font_size", width < 110 ? 20 : 26), new XAttribute("caption", string.Empty),
                     new XAttribute("bordercolor", "[transparent]"), new XAttribute("defaultcolor", "[darkGrey]"),
                     new XAttribute("selectedsprite", "menu_empty"), new XAttribute("selectedcolor", "[mediumGrey]"),
                     new XAttribute("foregroundlayer", false)),
@@ -163,7 +163,7 @@ internal static class NativeUi
 
         bool ul = theme == UiTheme.UndeadLegacy;
         int height = ul ? 54 : 44;
-        XElement label = Label("btnLabel", string.Empty, 0, ul ? -15 : -5, width, ul ? 32 : 26, ul ? 22 : 20, "center");
+        XElement label = Label("btnLabel", string.Empty, 0, ul ? -15 : -5, width, ul ? 32 : 26, ul && width >= 110 ? 22 : 20, "center");
         label.SetAttributeValue("upper_case", true);
         XElement input = new XElement("button", new XAttribute("name", "clickable"),
             new XAttribute("width", width), new XAttribute("height", height), new XAttribute("type", "sliced"),

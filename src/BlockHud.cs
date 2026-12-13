@@ -35,14 +35,21 @@ public sealed class BlockHud : XUiController
     private int previewStep;
     private bool cyclingPreview;
     private int contentHeight = HudLayout.FullHeight;
+    private HudInput input;
+    private WeakReference<EntityPlayerLocal>? inputPlayer;
+    private WeakReference<World>? inputWorld;
+    private (int? PlayerUiId, int? UiId) inputContext;
 
     internal bool HasEntityTarget => hasTarget && displayedTarget.Entity is not null;
     internal bool HasFocusedEntityTarget => HasEntityTarget && lingerRemaining <= 0f;
     internal Transform ContentTransform => content.UiTransform;
     internal int ContentHeight => contentHeight;
 
-    internal bool ReplacesNativeBar(bool isBlock) => IsOpen && !preview && !failed && ModApi.Definition != null &&
+    internal bool HiddenByKeybind => input.Hidden;
+    internal bool OwnsNativeDisplay(bool isBlock) => IsOpen && !preview && !failed && ModApi.Definition != null &&
         ModApi.Preferences?.Current is HudSettings settings && settings.Enabled && (isBlock ? settings.ShowBlocks : settings.EntitiesEnabled);
+    internal bool ReplacesNativeBar(bool isBlock) => OwnsNativeDisplay(isBlock) &&
+        (!HiddenByKeybind || ModApi.Preferences!.Current.ShowNativeBarWhenHidden == false);
 
     public override void Init()
     {
@@ -59,12 +66,15 @@ public sealed class BlockHud : XUiController
         healthColour = healthLabel.Color;
         fillColour = fill.Color;
         Localization.LanguageSelected += OnLanguageSelected;
+        if (!preview)
+            Application.focusChanged += OnFocusChanged;
         content.IsVisible = false;
     }
 
     public override void OnOpen()
     {
         base.OnOpen();
+        input.Suspend();
         elapsed = float.MaxValue;
         // XUi reopens hidden children, so their configured visibility must be applied again.
         displayedTarget = default;
@@ -79,6 +89,7 @@ public sealed class BlockHud : XUiController
 
     public override void OnClose()
     {
+        input.Suspend();
         Hide();
         RegisterNativeBar(null);
         displayedTarget = default;
@@ -99,9 +110,18 @@ public sealed class BlockHud : XUiController
             targetContext.UiId != uiId);
         if (IsOpen && !preview && !failed)
             RegisterNativeBar(playerUi);
+        if (IsOpen && !preview && !failed && settings != null)
+        {
+            bool resetInput = settings.Binding.IsBound && (ownerChanged || inputPlayer == null) &&
+                UpdateInputContext(playerUi, player, uiId);
+            input.Update(settings, settings.Binding.IsBound && definition != null && ui && settings.Enabled &&
+                player != null && player.IsAlive() && Application.isFocused && playerUi!.windowManager.IsHUDEnabled() &&
+                !playerUi.windowManager.IsModalWindowOpen() && !playerUi.windowManager.IsCursorWindowOpen() &&
+                !playerUi.windowManager.IsInputLocked && !playerUi.windowManager.IsInputActive(), resetInput);
+        }
         if (!IsOpen || failed || definition == null || settings == null || playerUi == null || !ui || !settings.Enabled ||
             (preview ? !SettingsPanel.OwnsPreview(WindowGroup) : player == null || !player.IsAlive() ||
-                !playerUi.windowManager.IsHUDEnabled() || playerUi.windowManager.IsModalWindowOpen()))
+                input.Hidden || !playerUi.windowManager.IsHUDEnabled() || playerUi.windowManager.IsModalWindowOpen()))
         {
             elapsed = float.MaxValue;
             targetContext = IsOpen && !failed && !preview ? (player, player?.world, uiId) : default;
@@ -206,14 +226,50 @@ public sealed class BlockHud : XUiController
     public override void Cleanup()
     {
         Localization.LanguageSelected -= OnLanguageSelected;
+        Application.focusChanged -= OnFocusChanged;
         RegisterNativeBar(null);
         Hide();
         displayedTarget = default;
         displayedModName = null;
+        inputPlayer = null;
+        inputWorld = null;
+        inputContext = default;
+        input = default;
         base.Cleanup();
     }
 
     private void OnLanguageSelected(string language) => refreshName = true;
+
+    private void OnFocusChanged(bool focused)
+    {
+        if (!focused)
+            input.Suspend();
+    }
+
+    private bool UpdateInputContext(LocalPlayerUI? playerUi, EntityPlayerLocal? player, int? uiId)
+    {
+        int? playerUiId = playerUi ? playerUi!.GetInstanceID() : (int?)null;
+        World? world = player?.world;
+        EntityPlayerLocal? previousPlayer = null;
+        World? previousWorld = null;
+        inputPlayer?.TryGetTarget(out previousPlayer);
+        inputWorld?.TryGetTarget(out previousWorld);
+        bool changed = inputPlayer != null && (inputContext != (playerUiId, uiId) ||
+            !ReferenceEquals(previousPlayer, player) || !ReferenceEquals(previousWorld, world));
+        // Weak ownership survives menu closures without retaining a disconnected player or world.
+        if (inputPlayer == null)
+        {
+            inputPlayer = new WeakReference<EntityPlayerLocal>(player!);
+            inputWorld = new WeakReference<World>(world!);
+        }
+        else
+        {
+            inputPlayer.SetTarget(player!);
+            inputWorld!.SetTarget(world!);
+        }
+        inputContext = (playerUiId, uiId);
+        return changed;
+    }
 
     internal static float LingerDuration(float distanceSquared)
     {

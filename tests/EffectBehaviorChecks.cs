@@ -52,6 +52,8 @@ internal static class EffectBehaviorChecks
         CheckRuntime(definition, check);
         CheckViewportReplacement(definition, check);
         CheckLingerVisibility(definition, check);
+        CheckHotkeyVisibility(definition, check);
+        CheckFailedLayoutVisibility(definition, check);
         CheckRestoreFailure(definition, check, effects => effects.OnClose());
         CheckRestoreFailure(definition, check, effects => effects.Cleanup());
         CheckRestoreFailure(definition, check, effects =>
@@ -333,6 +335,95 @@ internal static class EffectBehaviorChecks
                 "Reacquiring an entity restores docked effects even when its name and health are unchanged.");
         }
         finally { effects.Cleanup(); }
+    }
+
+    private static void CheckHotkeyVisibility(HudDefinition definition, Action<bool, string> check)
+    {
+        HudDefinition bound = new HudDefinition(definition.Defaults.With(binding: new HudBinding(KeyCode.H)));
+        using HudFixture fixture = new HudFixture(bound);
+        fixture.Focus(new EntityPlayer { EntityName = "Target" });
+        fixture.Poll();
+        TargetEffects effects = CreateEffects(fixture, out XUiV_Grid grid, out _);
+        try
+        {
+            foreach (bool nativeBar in new[] { false, true })
+                foreach (bool keepEffects in new[] { false, true })
+                    foreach (EffectPlacement placement in new[] { EffectPlacement.Automatic, EffectPlacement.Native })
+                    {
+                        HudSettings settings = bound.Defaults.With(showNativeBarWhenHidden: nativeBar, keepEffectsWhenHidden: keepEffects,
+                            effects: new EffectSettings(true, placement, EffectAlignment.Automatic, EffectFlow.Automatic, 0, 8, 2));
+                        ModApi.Preferences!.Update(settings);
+                        fixture.Hud.Update(0f);
+                        effects.Update(0f);
+                        Input.HeldKeys.Add(KeyCode.H);
+                        fixture.Hud.Update(0f);
+                        effects.Update(0f);
+                        check(!fixture.Content.IsVisible && effects.ViewComponent.IsVisible == keepEffects && grid.Grid.enabled &&
+                            fixture.Hud.ReplacesNativeBar(false) == !nativeBar && effects.ViewComponent.UiTransform.localPosition == new Vector3(0, 0, 0),
+                            "Each hidden-state bar/effect combination restores native effect geometry and honors independent visibility, including Native placement.");
+                        ModApi.Preferences.Update(settings.With(effects: new EffectSettings(false, placement,
+                            EffectAlignment.Automatic, EffectFlow.Automatic, 0, 8, 2)));
+                        effects.Update(0f);
+                        check(!effects.ViewComponent.IsVisible, "Keep native effects cannot override the Effects master switch.");
+                        ModApi.Preferences.Update(settings.With(enabled: false));
+                        fixture.Hud.Update(0f);
+                        effects.Update(0f);
+                        check(effects.ViewComponent.IsVisible && grid.Grid.enabled && !fixture.Hud.ReplacesNativeBar(false),
+                            "Enabled off always restores native target effects and bar, regardless of hidden-state settings.");
+                        ModApi.Preferences.Update(settings);
+                        Input.HeldKeys.Clear();
+                        fixture.Hud.Update(0f);
+                        Input.HeldKeys.Add(KeyCode.H);
+                        fixture.Hud.Update(0f);
+                        Input.HeldKeys.Clear();
+                        fixture.Hud.Update(0f);
+                        effects.Update(0f);
+                        check(fixture.Content.IsVisible && effects.ViewComponent.IsVisible && grid.Grid.enabled == (placement == EffectPlacement.Native),
+                            "Showing Waila again resumes the configured effect placement immediately.");
+                    }
+        }
+        finally
+        {
+            Input.HeldKeys.Clear();
+            effects.Cleanup();
+        }
+    }
+
+    private static void CheckFailedLayoutVisibility(HudDefinition definition, Action<bool, string> check)
+    {
+        HudSettings settings = definition.Defaults.With(binding: new HudBinding(KeyCode.H));
+        using HudFixture fixture = new HudFixture(new HudDefinition(settings));
+        fixture.Focus(new EntityPlayer { EntityName = "Target" });
+        fixture.Poll();
+        TargetEffects effects = CreateEffects(fixture, out XUiV_Grid grid, out _);
+        try
+        {
+            effects.Update(0f);
+            effects.ViewComponent.UiTransform.Parent!.localScale = default;
+            effects.Update(0f);
+            check(ModApi.Failures.Count == 1 && grid.Grid.enabled && effects.ViewComponent.IsVisible,
+                "A layout failure still falls back to visible native effects.");
+            Input.HeldKeys.Add(KeyCode.H);
+            fixture.Hud.Update(0f);
+            effects.Update(0f);
+            check(!effects.ViewComponent.IsVisible, "Hotkey hiding still hides effects after custom docking has failed.");
+            ModApi.Preferences!.Update(settings.With(keepEffectsWhenHidden: true));
+            effects.Update(0f);
+            check(effects.ViewComponent.IsVisible, "The hidden-state Native choice also works after a docking failure.");
+            ModApi.Preferences.Update(settings.With(effects: new EffectSettings(false, EffectPlacement.Automatic,
+                EffectAlignment.Automatic, EffectFlow.Automatic, 0, 8, 2), keepEffectsWhenHidden: true));
+            effects.Update(0f);
+            check(!effects.ViewComponent.IsVisible, "Disabling effects remains effective after docking has failed.");
+            ModApi.Preferences.Update(settings.With(enabled: false));
+            effects.Update(0f);
+            check(effects.ViewComponent.IsVisible && ModApi.Failures.Count == 1,
+                "Disabling Waila restores native effects after a failure without repeated errors.");
+        }
+        finally
+        {
+            Input.HeldKeys.Clear();
+            effects.Cleanup();
+        }
     }
 
     private static TargetEffects CreateEffects(HudFixture fixture, out XUiV_Grid grid, out XUiController controls)

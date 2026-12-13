@@ -62,6 +62,7 @@ Automated coverage includes:
 - Block/entity reading, health and durability, names and optional providers, range filtering, occlusion, polling, caching and allocation checks.
 - Target lingering and invalidation across death, hiding, world/player/UI replacement and teardown.
 - Settings, page ownership, stale-input rejection, persistence, migration, recovery and failed saves.
+- Keyboard/mouse/controller binding capture, modifiers, toggle/hold modes, blocked-input release, session visibility and independent hidden native-bar/effect behavior.
 - HUD ordering/visibility/scale, all position presets, effect docking/restoration and health-colour boundaries.
 - Translation completeness, formatting placeholders, live language changes, embedded fallback and each installation's native CSV reader.
 
@@ -91,6 +92,7 @@ Before declaring a release fully tested, check each supported game/UI combinatio
 - **Colours:** full health and each band, damage/healing/repairs, element toggles, custom colours/opacity, step counts and paused preview cycling.
 - **Ranges:** category boundaries, overrides above/below Global, global changes, disabled groups, Ctrl/Shift increments and restart persistence.
 - **Settings:** all pages and themes, active/hover tabs, disabled controls, effective Global labels, page resets, colour strip, all grid cells/names, hover hints, arrows, scaling, Done/Escape, reopening and keyboard/controller input.
+- **HUD keybind:** keyboard and mouse chords, controller buttons/triggers (including confirm), held opening inputs, Escape/cancel/clear/reset, focus loss without background updates, controller switching/disconnection and capture teardown, all three modes, blocked input in menus/chat/console, session reset, and all four hidden native-bar/effect combinations in UL with docked and Native effects.
 - **HUD context:** captured toolbelt, compass, player stats, buffs and active-item display in every version/theme; exact native shapes, positions, scale and HUD preferences, no duplicate live compass or inventory interaction, native area/weather-message bounds, vanilla/UL notification samples with and without a captured real notice, toolbelt-row offsets and notification fading, and removal on Done/Escape or UI replacement.
 - **Translations:** font coverage and long labels in every shipped language and theme.
 - **Vanilla notices:** readability where Waila's default top position overlaps area-message bounds.

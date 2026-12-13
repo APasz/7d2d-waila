@@ -30,8 +30,15 @@ The settings screen shows a read-only snapshot of your native HUD, including its
 | Layout | 5×5 position picker, offsets and 50–200% scale. Picking a position resets its offsets. |
 | Effects | UL effect visibility, placement, direction and spacing. Keep UL's **Target HP** option enabled. |
 | Colours | Health bands, palette and colouring for individual elements. |
+| Controls | One HUD binding, Toggle/Hold to hide/Hold to show mode, and native UI choices while hidden. |
 
 Range arrows adjust by 1 m; Ctrl uses 0.5 m and Shift uses 3 m. Disabled groups retain their choices. Hidden HUD elements leave no empty rows.
+
+The HUD binding starts unbound. On **Controls**, choose **Bind**, then press and release a keyboard key, mouse button or mapped controller button/trigger. Ctrl, Shift, Alt and Cmd modifiers work with either side; extra modifiers must match exactly. **Clear** removes the binding. Press **Bind** again or Escape to cancel capture; Escape then works normally to close settings. Bindings keep their normal game actions during gameplay, so choose an unused input or combination.
+
+The binding and mode are saved; toggled visibility lasts only for the current HUD session and survives opening menus. An unbound key leaves the HUD visible in every mode. The main **Enabled** setting and the game's global HUD switch take precedence. Inputs used while typing, using menus or outside the focused game must be released before they can affect Waila.
+
+While the keybind hides Waila, two independent settings control its replaced native target bar and target effects. The defaults keep the native bar suppressed and hide effects. Choose **Restore** for a native-style target bar, and **Keep native** to retain effects in their original position. These options currently affect UL; its native visibility rules and Waila's category/effect switches still apply. Turning **Enabled** off always restores native UI.
 
 Preferences live in `Waila/Settings.xml` under the game's user-data directory. Installations sharing that directory share preferences. Invalid files are preserved and reported in settings and the `[Waila]` log; failed saves can be retried with **Done**.
 
