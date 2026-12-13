@@ -2,6 +2,8 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
+        <!-- Keep exact allocation checks independent of runtime JIT tier transitions. -->
+        <TieredCompilation>false</TieredCompilation>
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="../src/*.cs" Exclude="../src/ModApi.cs" Link="%(Filename)%(Extension)" />

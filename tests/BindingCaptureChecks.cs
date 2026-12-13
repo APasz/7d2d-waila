@@ -144,6 +144,7 @@ internal static class BindingCaptureChecks
             catch (InvalidOperationException) { rejected = true; }
             check(rejected && actionSets.Select(actions => actions.Enabled).SequenceEqual(originalActions) && !windowManager.IsInputLocked,
                 "A failed capture start rolls back partial action suspension and its input lock before reporting the error.");
+            CheckRestoreFailure(panel, check);
             bind.Pressed(-1);
             panel.Update(0f);
             panel.OnClose();
@@ -183,6 +184,50 @@ internal static class BindingCaptureChecks
                 actionSets[index].Enabled = originalActions[index];
             preferences.Update(original);
             panel.RequiredButton(SettingsUi.TabId(SettingsPage.General)).Pressed(-1);
+        }
+    }
+
+    private static void CheckRestoreFailure(SettingsPanel panel, Action<bool, string> check)
+    {
+        var actionSets = Platform.PlatformManager.NativePlatform.Input.ActionSets;
+        bool[] states = actionSets.Select(actions => actions.Enabled).ToArray();
+        XUiController bind = panel.RequiredButton(SettingsUi.BindId);
+        GUIWindowManager manager = panel.WindowGroup.playerUI!.windowManager;
+        try
+        {
+            foreach (Action endCapture in new Action[] { () => bind.Pressed(-1), () => panel.OnClose() })
+            {
+                foreach (PlayerActionsBase actions in actionSets)
+                    actions.Enabled = true;
+                bind.Pressed(-1);
+                actionSets[0].BeforeEnabledChange = enabled =>
+                {
+                    if (enabled)
+                        throw new InvalidOperationException("Simulated action-set restoration failure.");
+                };
+                int failures = ModApi.Failures.Count;
+                endCapture();
+                check(ModApi.Failures.Count == failures + 1 && !manager.IsInputLocked && actionSets.Skip(1).All(actions => actions.Enabled),
+                    "A failing action-set restore still releases the menu lock and restores all other action sets before reporting the error.");
+                if (!panel.IsOpen)
+                {
+                    check(ModApi.PreviewOwner == null, "Closing after a failed restore still releases preview ownership.");
+                    panel.OnOpen();
+                    panel.WindowGroup.Controller.RequiredButton(SettingsUi.MenuButtonId).Pressed(-1);
+                    panel.RequiredButton(SettingsUi.TabId(SettingsPage.Controls)).Pressed(-1);
+                }
+                actionSets[0].BeforeEnabledChange = null;
+                bind.Pressed(-1);
+                bind.Pressed(-1);
+                check(!manager.IsInputLocked && actionSets.Skip(1).All(actions => actions.Enabled),
+                    "A failed restore releases its capture context and permits a new capture.");
+            }
+        }
+        finally
+        {
+            actionSets[0].BeforeEnabledChange = null;
+            for (int index = 0; index < actionSets.Count; index++)
+                actionSets[index].Enabled = states[index];
         }
     }
 

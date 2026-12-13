@@ -18,6 +18,7 @@ internal static class HudInputChecks
             CheckBindings(definition, check);
             CheckRuntime(definition, check);
             CheckInputTransitions(definition, check);
+            CheckDisconnectedControllers(definition, check);
         }
         finally { ResetInput(); }
     }
@@ -278,6 +279,51 @@ internal static class HudInputChecks
             check(!world.IsAlive, "Remembering a closed HUD session cannot retain its disconnected world.");
         }
         check(Application.FocusSubscribers == 0, "HUD cleanup releases application-focus handlers.");
+    }
+
+    private static void CheckDisconnectedControllers(HudDefinition definition, Action<bool, string> check)
+    {
+        foreach (HudKeyMode mode in Enum.GetValues(typeof(HudKeyMode)))
+        {
+            ResetInput();
+            HudBinding binding = new HudBinding(KeyCode.None, InputControlType.Action1);
+            HudSettings settings = definition.Defaults.With(binding: binding, keyMode: mode);
+            InputDevice device = InputManager.ActiveDevice;
+            InputControl button = device.GetControl(binding.Controller);
+            HudInput input = default;
+            input.Update(settings, allowed: true, reset: false);
+            button.IsPressed = button.WasPressed = true;
+            input.Update(settings, allowed: true, reset: false);
+            for (int index = 0; index < 100; index++)
+                input.Update(settings, allowed: true, reset: false);
+            long allocations = GC.GetAllocatedBytesForCurrentThread();
+            for (int index = 0; index < 1000; index++)
+                input.Update(settings, allowed: true, reset: false);
+            check(GC.GetAllocatedBytesForCurrentThread() == allocations,
+                "Steady controller polling allocates no managed memory in any visibility mode.");
+            device.IsAttached = false;
+            input.Update(settings, allowed: true, reset: false);
+            check(!binding.TriggerHeld && !HudBinding.AnyTriggerHeld() && !HudBinding.TryCapture(out _),
+                "Disconnected controllers cannot supply stale triggers, block capture or create bindings.");
+            check(input.Hidden == (mode != HudKeyMode.HoldToHide),
+                "Disconnecting releases hold modes while preserving the session's toggle choice.");
+            device.IsAttached = true;
+            input.Update(settings, allowed: true, reset: false);
+            check(input.Hidden == (mode != HudKeyMode.HoldToHide),
+                "Reattaching the same controller with a held button requires release before any mode can act.");
+            button.IsPressed = false;
+            input.Update(settings, allowed: true, reset: false);
+            button.IsPressed = true;
+            input.Update(settings, allowed: true, reset: false);
+            check(input.Hidden == (mode == HudKeyMode.HoldToHide),
+                "A reattached controller works after its held button is released and pressed again.");
+        }
+        ResetInput();
+        InputManager.ActiveDevice.IsAttached = false;
+        Input.HeldKeys.Add(KeyCode.H);
+        Input.PressedKeys.Add(KeyCode.H);
+        check(HudBinding.AnyTriggerHeld() && HudBinding.TryCapture(out HudBinding keyboard) && keyboard.Key == KeyCode.H,
+            "A disconnected active controller cannot prevent keyboard capture.");
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

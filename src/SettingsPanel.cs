@@ -171,7 +171,7 @@ public sealed class SettingsPanel : XUiController
             case BindingCaptureState.Listening:
                 if (HudBinding.TryCapture(out pendingBinding))
                 {
-                    pendingController = pendingBinding.Controller != InputControlType.None ? InputManager.ActiveDevice : null;
+                    pendingController = pendingBinding.Controller != InputControlType.None ? HudBinding.ActiveController : null;
                     captureState = BindingCaptureState.WaitingForBindingRelease;
                     RefreshBindingValue();
                 }
@@ -369,13 +369,19 @@ public sealed class SettingsPanel : XUiController
         captureState = BindingCaptureState.Inactive;
         pendingBinding = default;
         pendingController = null;
+        Exception? restoreFailure = null;
         foreach ((PlayerActionsBase actions, bool enabled) in capturedActions)
-            actions.Enabled = enabled;
+        {
+            try { actions.Enabled = enabled; }
+            catch (Exception exception) { restoreFailure ??= exception; }
+        }
         capturedActions.Clear();
         if (captureContext.HasValue)
             captureContext.Value.Manager.IsInputLocked = previousInputLock;
         captureContext = null;
         RefreshBindingValue();
+        if (restoreFailure != null)
+            ModApi.ReportFailure("Could not restore captured input action sets. All restores were attempted and the menu lock was released.", restoreFailure);
     }
 
     private bool OwnsCaptureContext()

@@ -37,12 +37,29 @@ internal readonly struct HudBinding : IEquatable<HudBinding>
     internal bool Command { get; }
     internal bool IsBound => Key != KeyCode.None || Controller != InputControlType.None;
     internal bool TriggerHeld => ReadTrigger(null);
-    internal bool ReadTrigger(InputDevice? device) => Key != KeyCode.None ? Input.GetKey(Key) :
-        Controller != InputControlType.None && (device ?? InputManager.ActiveDevice).GetControl(Controller).IsPressed;
     internal bool IsHeld => IsBound && TriggerHeld && ModifiersMatch;
     internal bool ModifiersMatch => Control == Held(KeyCode.LeftControl, KeyCode.RightControl) &&
         Shift == Held(KeyCode.LeftShift, KeyCode.RightShift) && Alt == Held(KeyCode.LeftAlt, KeyCode.RightAlt) &&
         Command == Held(KeyCode.LeftCommand, KeyCode.RightCommand);
+
+    internal static InputDevice? ActiveController
+    {
+        get
+        {
+            InputDevice device = InputManager.ActiveDevice;
+            return device.IsAttached ? device : null;
+        }
+    }
+
+    internal bool ReadTrigger(InputDevice? device)
+    {
+        if (Key != KeyCode.None)
+            return Input.GetKey(Key);
+        if (Controller == InputControlType.None)
+            return false;
+        InputDevice controller = device ?? InputManager.ActiveDevice;
+        return controller.IsAttached && controller.GetControl(Controller).IsPressed;
+    }
 
     internal HudBinding(KeyCode key, InputControlType controller = InputControlType.None,
         bool control = false, bool shift = false, bool alt = false, bool command = false)
@@ -74,7 +91,9 @@ internal readonly struct HudBinding : IEquatable<HudBinding>
             foreach (KeyCode key in keys)
                 if (Input.GetKey(key))
                     return true;
-        InputDevice device = InputManager.ActiveDevice;
+        InputDevice? device = ActiveController;
+        if (device == null)
+            return false;
         foreach (InputControlType button in controllerButtons)
             if (device.GetControl(button).IsPressed)
                 return true;
@@ -92,9 +111,8 @@ internal readonly struct HudBinding : IEquatable<HudBinding>
                     key = candidate;
                     break;
                 }
-        if (key == KeyCode.None)
+        if (key == KeyCode.None && ActiveController is InputDevice device)
         {
-            InputDevice device = InputManager.ActiveDevice;
             foreach (InputControlType candidate in controllerButtons)
                 if (device.GetControl(candidate).WasPressed)
                 {
@@ -167,7 +185,7 @@ internal struct HudInput
             toggledHidden = false;
             requireRelease = true;
         }
-        InputDevice? device = binding.Controller != InputControlType.None ? InputManager.ActiveDevice : null;
+        InputDevice? device = binding.Controller != InputControlType.None ? HudBinding.ActiveController : null;
         if (!ReferenceEquals(device, controllerDevice))
             requireRelease = true;
         controllerDevice = device;

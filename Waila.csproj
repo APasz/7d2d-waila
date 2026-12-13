@@ -7,7 +7,7 @@
         <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
         <AssemblyName>Waila</AssemblyName>
         <RootNamespace>Waila</RootNamespace>
-        <Version>1.0.3</Version>
+        <Version>1.1.0</Version>
         <PackageRoot>$(MSBuildProjectDirectory)/artifacts/package</PackageRoot>
         <ModletDir>$(PackageRoot)/$(AssemblyName)</ModletDir>
         <PackagePath>$(MSBuildProjectDirectory)/dist/$(AssemblyName)-$(Version).zip</PackagePath>

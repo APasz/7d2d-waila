@@ -53,7 +53,7 @@ python3 scripts/release.py --prepare-only
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
-`--prepare-only` permits uncommitted work and makes no Git or GitHub calls. It builds against every installation, checks the first production DLL against them all, runs behavior checks with both legacy and modern UI-attribute representations, then packages and verifies that same DLL. Verification requires the exact manifest, checks all content and stamped metadata against their sources, and validates documentation links. Missing, extra, duplicate or stale files and bundled third-party DLLs are rejected. The runner is an executable, so use `dotnet run` or this script rather than `dotnet test`.
+`--prepare-only` permits uncommitted work and makes no Git or GitHub calls. It builds against every installation, checks the first production DLL against them all, runs behavior checks with both legacy and modern UI-attribute representations, then packages and verifies that same DLL. Verification requires the exact manifest, checks all content and stamped metadata against their sources, and validates documentation links. Missing, extra, duplicate or stale files and bundled third-party DLLs are rejected. The runner is an executable, so use `dotnet run` or this script rather than `dotnet test`. It disables tiered compilation to keep exact allocation checks repeatable.
 
 Automated coverage includes:
 
