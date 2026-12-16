@@ -4,6 +4,8 @@ obj/
 /artifacts/
 /dist/
 /scripts/release.json
+/desc.nexus.txt
+/desc.7dtd.txt
 *.dll
 *.exe
 *.pdb

@@ -2,9 +2,11 @@
 
 Shows the name and current / maximum health or durability of the target under your crosshair, including undamaged targets. Supports blocks, terrain, containers, doors, creatures, NPCs, players, vehicles, drones and deployed robotic turrets/sledges.
 
-## Install and update
+## Compatibility
 
-The same archive targets **vanilla 1.4, 2.6 and 3.5 stable**, and **Undead Legacy 2.7.40 on game 2.6**.
+Supports v1.4+ (prior versions may work but are untested), and Undead Legacy.
+
+## Install and update
 
 1. Exit the game.
 2. Extract `Waila-<version>.zip` into the game's `Mods` directory. The result must contain `Mods/Waila/ModInfo.xml`, `Waila.dll` and `Config/`.
@@ -46,9 +48,13 @@ Preferences live in `Waila/Settings.xml` under the game's user-data directory. I
 
 - Entity readings follow the game's synchronization delay. An entity's panel lingers briefly after losing aim; blocks clear immediately.
 - UL's native target name/health visuals are replaced while Waila handles that target mode. UL continues supplying effects. Disabling Waila restores its native display.
-- Corpses, dropped items, loot bags and backpacks are deferred. Game 4.0 requires validation after release.
+- Corpses, dropped items, loot bags and backpacks are deferred.
 - Automated checks cover all target installations; in-game testing remains incomplete, including multiplayer and remote turret condition. Translations need native-speaker and visual review.
 
 See [configuration](docs/configuration.md) for every option and XML attribute, [compatibility](docs/compatibility.md) for naming mods and native-display differences, and [localisation](docs/localisation.md) for supported languages and translations.
 
 Licensed under [GNU GPL v3.0 only](LICENSE) (`GPL-3.0-only`). Game and third-party assemblies/assets are not bundled.
+
+## Support
+
+Support development on [Ko-fi](https://ko-fi.com/apasz).

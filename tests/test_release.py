@@ -172,6 +172,15 @@ class PackageTests(unittest.TestCase):
 
 
 class PrepareTests(unittest.TestCase):
+    def test_description_failure_prevents_building(self) -> None:
+        with (
+            patch.object(release, "generate_descriptions", side_effect=ValueError("Invalid description")),
+            patch.object(release, "build") as build,
+            self.assertRaisesRegex(ValueError, "Invalid description"),
+        ):
+            release.prepare([Path("/game")], "0.3.0")
+        build.assert_not_called()
+
     def test_validates_one_production_dll_and_both_ui_representations_before_packaging(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -189,6 +198,7 @@ class PrepareTests(unittest.TestCase):
                 raise AssertionError(f"Unexpected property: {name}")
 
             with (
+                patch.object(release, "generate_descriptions"),
                 patch.object(release, "build") as build,
                 patch.object(release, "run") as run,
                 patch.object(release, "property_value", side_effect=property_value),
@@ -208,6 +218,7 @@ class PrepareTests(unittest.TestCase):
             assembly = Path(directory) / "Waila.dll"
             assembly.write_bytes(b"production DLL")
             with (
+                patch.object(release, "generate_descriptions"),
                 patch.object(release, "build") as build,
                 patch.object(release, "property_value", return_value=str(assembly)),
                 patch.object(release, "run", side_effect=lambda *args: assembly.write_bytes(b"changed DLL")),

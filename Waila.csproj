@@ -8,6 +8,7 @@
         <AssemblyName>Waila</AssemblyName>
         <RootNamespace>Waila</RootNamespace>
         <Version>1.1.0</Version>
+        <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
         <PackageRoot>$(MSBuildProjectDirectory)/artifacts/package</PackageRoot>
         <ModletDir>$(PackageRoot)/$(AssemblyName)</ModletDir>
         <PackagePath>$(MSBuildProjectDirectory)/dist/$(AssemblyName)-$(Version).zip</PackagePath>

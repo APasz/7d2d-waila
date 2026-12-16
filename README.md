@@ -6,7 +6,7 @@ Includes in-game controls for visibility, a configurable toggle/hold HUD binding
 
 ## Use
 
-One universal package targets **vanilla 1.4, 2.6 and 3.5 stable**, and **Undead Legacy 2.7.40 on game 2.6**. Automated build/API checks cover these installations; [in-game validation remains incomplete](docs/development.md#in-game-checklist). Game 4.0 requires validation after release.
+Supports v1.4+ (prior versions may work but are untested), and Undead Legacy. [In-game validation remains incomplete](docs/development.md#in-game-checklist).
 
 Extract a release archive into `Mods`, keep the game's existing Harmony installation, and start with **Easy Anti-Cheat disabled**. Open the pause menu → **Waila settings** to configure it.
 
@@ -14,7 +14,7 @@ See the [user guide](README_PLAYER.md) for installation, updates, settings and l
 
 ## Build and release
 
-Requires a local game installation and a .NET SDK supporting C# 10 and `net48`. Validation uses .NET 10 and Python 3.10+. No NuGet packages are required.
+Requires a local game installation and a .NET SDK supporting C# 10 and `net48`. Validation uses .NET 10 and Python 3.10+. The release script also requires [Pandoc 3.8.3+](https://pandoc.org/installing.html). No NuGet packages are required.
 
 ```sh
 dotnet build Waila.csproj -c Release -t:PackageModlet -p:GameDir="/path/to/vanilla-2.6"
@@ -29,6 +29,8 @@ python3 scripts/release.py --prepare-only
 ```
 
 The project file owns the version. After committing, the same command without `--prepare-only` tags and publishes to GitHub, following Reppers and SlotGuard's release workflow.
+
+Both release modes regenerate `desc.nexus.txt` (Nexus Mods BBCode) and `desc.7dtd.txt` (7daystodiemods.com Markdown) beside this README from `README_PLAYER.md`. Paste each file into the site's source editor. Tables become lists on Nexus; local documentation and image links point to the GitHub origin's default branch. These generated descriptions are ignored by Git and excluded from the mod ZIP. Preparation reads the local Git origin but does not contact either mod site.
 
 See [development](docs/development.md) for setup, tests and contribution guidance, and [implementation](docs/implementation.md) for the runtime design.
 
