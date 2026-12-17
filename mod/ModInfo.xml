@@ -5,5 +5,6 @@
     <Description value="Displays names, health and durability for blocks and entities under the crosshair." />
     <Author value="apasz" />
     <Version value="@VERSION@" />
+    <Website value="https://github.com/APasz/7d2d-waila" />
     <SkipWithAntiCheat value="true" />
 </xml>

@@ -4,6 +4,8 @@ A client HUD showing the name and current / maximum health or durability of the 
 
 Includes in-game controls for visibility, a configurable toggle/hold HUD binding, category ranges, position, scale, element order and health colours, plus Undead Legacy effect docking and compatible naming-mod support.
 
+Downloads: [Nexus Mods](https://www.nexusmods.com/7daystodie/mods/14548) · [7daystodiemods.com](https://7daystodiemods.com/mods/waila) | Source: [GitHub](https://github.com/APasz/7d2d-waila)
+
 ## Use
 
 Supports v1.4+ (prior versions may work but are untested), and Undead Legacy. [In-game validation remains incomplete](docs/development.md#in-game-checklist).

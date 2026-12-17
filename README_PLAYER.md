@@ -55,6 +55,12 @@ See [configuration](docs/configuration.md) for every option and XML attribute, [
 
 Licensed under [GNU GPL v3.0 only](LICENSE) (`GPL-3.0-only`). Game and third-party assemblies/assets are not bundled.
 
+## Links
+
+- [GitHub](https://github.com/APasz/7d2d-waila)
+- [Nexus Mods](https://www.nexusmods.com/7daystodie/mods/14548)
+- [7daystodiemods.com](https://7daystodiemods.com/mods/waila)
+
 ## Support
 
 Support development on [Ko-fi](https://ko-fi.com/apasz).
